@@ -12,7 +12,7 @@ RS="$S/roadmap_status.py"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 T="$(cd "$T" && pwd -P)" || exit 1   # TMPDIR 가 / 로 끝나거나 링크를 거치면(macOS 기본은 둘 다 그렇다) 스크립트가 내는 경로와 글자가 다르다. 겹친 / 를 없애고 링크도 푼다
-trap 'rm -rf "$T"' EXIT
+trap 'chmod -R u+rwX "$T" 2>/dev/null; rm -rf "$T"' EXIT   # 읽을 수 없게 둔 파일 · 폴더가 남아 있어도 지운다
 W="$T/repo"
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c init.defaultBranch=main "$@"; }
 tree_of() { (cd "$1" && find . -type f | LC_ALL=C sort); }
@@ -456,6 +456,58 @@ assert_eq "$(cd "$T/w4" && python3 "$S/repo_defaults.py" get roadmaps_dir 2>/dev
 assert_eq "$(ttc "$T/w4" "$T/w4.md" .claude/roadmaps/t1)" "1" "roadmaps_dir 이 .claude 아래: rc 1"
 assert_contains "$(cat "$T/out.txt")" ".claude" "roadmaps_dir 이 .claude 아래: 그 자리를 짚는다"
 [ ! -e "$T/w4/.claude" ] && ok "roadmaps_dir 이 .claude 아래: .claude 아래에 아무것도 없다" || no "roadmaps_dir 이 .claude 아래인데 .claude 가 생겼다"
+# common-docs — 커밋 · PR 펜스가 함께 실을 공통 문서: 작업 트리에 있고 그 ref 에 없는 것만
+commons() {  # commons <레포> <로드맵(레포 상대)> <ref> [--for-commit] — rc 를 echo 하고 표준 출력은 $T/cd.out, 표준 오류는 $T/cd.err
+  (cd "$1" && python3 "$RW" common-docs --roadmap "$2" --base "$3" ${4:+"$4"}) > "$T/cd.out" 2> "$T/cd.err"; echo $?
+}
+refused_commons() {  # refused_commons <rc> <라벨> <사유 조각> — 3 · 표준 출력 없음 · 표준 오류에 사유
+  assert_eq "$1|$(cat "$T/cd.out")" "3|" "$2: rc 3 이고 표준 출력이 비었다"
+  assert_contains "$(cat "$T/cd.err")" "$3" "$2: 표준 오류에 까닭"
+}
+fresh cm
+assert_eq "$(ttc "$T/cm" "$T/cm.md" "${RD}t1")" "0" "common-docs(전제): 팀 폴더를 만들었다"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main)" "0" "common-docs: rc 0"
+assert_eq "$(cat "$T/cd.out")" "$(printf '%s\n' "${RD}leader/CLAUDE.md" "${RD}worker/CLAUDE.md" "${RD}HANDBOOK.md")" "common-docs: 기본 브랜치에 하나도 없으면 셋을 한 줄씩"
+gx "$T/cm" add -- "${RD}worker/CLAUDE.md" && gx "$T/cm" commit -qm worker && gx "$T/cm" push -q origin HEAD:main
+printf '사용자가 고친 줄\n' >> "$T/cm/${RD}worker/CLAUDE.md"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main)" "0" "common-docs · 하나만 기본 브랜치에: rc 0"
+assert_eq "$(cat "$T/cd.out")" "$(printf '%s\n' "${RD}leader/CLAUDE.md" "${RD}HANDBOOK.md")" "common-docs: 기본 브랜치에 있는 worker/CLAUDE.md 는 고쳤어도 내지 않는다"
+assert_eq "$(cat "$T/cd.err")" "" "common-docs: 이 브랜치가 추적하는 worker/CLAUDE.md 에는 알림이 없다"
+mv "$T/cm/${RD}HANDBOOK.md" "$T/cm-hb"
+commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main >/dev/null
+assert_eq "$(cat "$T/cd.out")" "${RD}leader/CLAUDE.md" "common-docs: 작업 트리에 없는 문서는 내지 않는다"
+refused_commons "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)" "common-docs · 두 곳 모두에 없는 HANDBOOK.md" "${RD}HANDBOOK.md(틀: "
+mv "$T/cm-hb" "$T/cm/${RD}HANDBOOK.md"
+rm -f "$T/cm/${RD}worker/CLAUDE.md"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)|$(cat "$T/cd.out")" "$(printf '0|%s\n' "${RD}leader/CLAUDE.md" "${RD}HANDBOOK.md" | sed '2s/^0|//')" "common-docs: 작업 트리에 없어도 기본 브랜치에 있으면 모자란 것이 아니다"
+gx "$T/cm" checkout -q -- "${RD}worker/CLAUDE.md"
+# 이 브랜치가 기본 브랜치보다 뒤처짐 — 기본 브랜치에만 있는 문서를 이 브랜치에서 새로 깔았다
+gx "$T/cm" branch -q keep && gx "$T/cm" reset -q --soft HEAD~1 && gx "$T/cm" reset -q -- "${RD}worker/CLAUDE.md"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)|$(grep -c worker "$T/cd.out")" "0|0" "common-docs · 뒤처진 브랜치: 기본 브랜치에 있는 worker/CLAUDE.md 는 내지 않는다"
+assert_contains "$(cat "$T/cd.err")" "${RD}worker/CLAUDE.md 는 refs/remotes/origin/main 에 이미 있어 커밋할 목록에 넣지 않았다" "common-docs · 뒤처진 브랜치: 추적되지 않은 채 남는 문서를 알린다"
+gx "$T/cm" reset -q --soft keep && gx "$T/cm" reset -q
+# 생성기가 만든 파일이 커밋에 들지 못한다 — 무시 규칙 · 사라짐
+printf 'results/\n' >> "$T/cm/.git/info/exclude"
+refused_commons "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)" "common-docs · 무시된 results/" "git 무시 규칙에 걸려 커밋에 들지 않는 파일이 있다 — ${RD}t1/jobs/E1/results/.gitkeep"
+gx "$T/cm" add -f -- "${RD}t1"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)" "0" "common-docs · 이미 추적되는 results/.gitkeep: 무시 규칙이 있어도 rc 0"
+gx "$T/cm" reset -q; : > "$T/cm/.git/info/exclude"; mv "$T/cm/${RD}t1/RULES.md" "$T/cm-rules"
+refused_commons "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)" "common-docs · 사라진 RULES.md" "생성기가 만든 파일이 없다 — ${RD}t1/RULES.md"
+mv "$T/cm-rules" "$T/cm/${RD}t1/RULES.md"
+mkdir -p "$T/cm/${RD}old"; printf -- '---\ntype: roadmap\n---\n# 로드맵\n' > "$T/cm/${RD}old/roadmap.md"
+assert_eq "$(commons "$T/cm" "${RD}old/roadmap.md" refs/remotes/origin/main)|$(cat "$T/cd.out" "$T/cd.err")" "0|" "common-docs · 옛 형식: 아무 줄도 없이 rc 0(leader/CLAUDE.md 는 기본 브랜치에 없는데도)"
+refused_commons "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/nope)" "common-docs · 없는 --base" "refs/remotes/origin/nope"
+refused_commons "$(commons "$T/cm" "${RD}none/roadmap.md" refs/remotes/origin/main)" "common-docs · 없는 로드맵" "none/roadmap.md"
+printf -- '---\ntype: roadmap\nlayout: nope\n---\n' > "$T/cm/${RD}old/roadmap.md"
+refused_commons "$(commons "$T/cm" "${RD}old/roadmap.md" refs/remotes/origin/main)" "common-docs · 모르는 형식" "nope"
+mkdir -p "$T/nogit"; cp "$T/cm/${RD}t1/roadmap.md" "$T/nogit/roadmap.md"
+refused_commons "$(GIT_CEILING_DIRECTORIES="$T" commons "$T/nogit" roadmap.md refs/remotes/origin/main)" "common-docs · git 밖" "git"
+# 미리 있던 공통 문서 — create 가 그대로 두고, 커밋된 적이 없고 틀과 다르면 함께 커밋된다고 알린다
+fresh kc; mkdir -p "$T/kc/${RD}worker"; printf '# 직접 쓴 글\n' > "$T/kc/${RD}worker/CLAUDE.md"
+assert_eq "$(ttc "$T/kc" "$T/kc.md" "${RD}t1")" "0" "미리 있던 worker 문서: create 는 지난다"
+assert_eq "$(cat "$T/kc/${RD}worker/CLAUDE.md")" "# 직접 쓴 글" "미리 있던 worker 문서: 그대로 둔다"
+assert_contains "$(cat "$T/out.txt")" "미리 있던 ${RD}worker/CLAUDE.md 를 그대로 뒀다" "미리 있던 worker 문서: 함께 커밋된다고 알린다"
+assert_not_contains "$(cat "$T/out.txt")" "미리 있던 ${RD}leader/CLAUDE.md" "미리 있던 worker 문서: 새로 깐 문서에는 알림이 없다"
 # 걷은 역할 이름은 팀 이름으로 다시 받는다 — 새 사본에서(이 파일의 뒤 행들은 $W 에 다른 로드맵이 없다고 본다)
 fresh rn
 assert_eq "$(ttc "$T/rn" "$T/rn.md" "${RD}designer")" "0" "AC38: 걷은 역할 이름 designer 를 팀 이름으로 받는다"
@@ -622,6 +674,47 @@ assert_contains "$(grep '^| P1 ' "$T/x1.md")" "| 없음 |" "결정 행의 범위
 assert_eq "$(grep '^| P1 ' "$T/x1.md" | awk -F' [|] ' '{print NF, $NF}')" "12 없음 |" "결정 행은 칸이 열둘이고 마지막 칸(지시 원문 범위)이 없음"
 assert_eq "$(tupdate "$T/x1.md")" "0" "AC6: 뽑은 표를 그대로 받는다"
 assert_contains "$(cat "$T/out.txt")" "바뀐 에픽이 없다" "뽑은 표 그대로면 쓰지 않는다"
+
+# ── check --layout team --out: 과제마다 그 범위의 원문 · 맡지 않은 줄 (AC1 · AC2) ──────────
+tcheck() {  # tcheck <표> [팀 이름] — 셈 줄 뒤에 원문을 내는 check, rc 를 echo 한다
+  (cd "$W" && python3 "$RW" check --layout team --out "${RD}${2:-t1}" --brief docs/iv/t-brief-interview.md \
+     --audit docs/iv/t-brief-interview.audit.md --plan-table "$1") > "$T/out.txt" 2>&1; echo $?
+}
+after_line() { awk -v head="$1" 'on {print} index($0, head) {on = 1}' "$T/out.txt"; }   # after_line <글> — 화면에서 그 글이 든 줄 뒤의 줄들
+ck_before="$(snap "$W")"
+ck_total="$(($(wc -l < "$O")))"
+cell "$T/x1.md" "$T/ck0.md" E1 "지시 원문 범위" "2–4"
+cell "$T/ck0.md" "$T/ck-all.md" E2 "지시 원문 범위" "5–8 · 9–${ck_total}"
+cell "$T/ck-all.md" "$T/ck-less.md" E1 "지시 원문 범위" "2–3"
+assert_eq "$(tcheck "$T/ck-all.md")" "0" "check --out: 모두 맡은 표 rc 0"
+assert_eq "$(sed -n 1,2p "$T/out.txt")" "$(printf 'brief-risk: OK\nroadmap-table: OK 미배정 0 · 고아 0 · 모르는 번호 0')" "check --out: 앞 두 줄은 위험 줄과 셈 줄이다"
+assert_eq "$(after_line "E1 지시 원문 2–4행" | sed -n 1,3p)" "$(sed -n 2,4p "$O")" "check --out: E1 의 범위 줄 바로 뒤가 원자료 사본의 그 줄이다"
+assert_eq "$(after_line "E2 지시 원문 5–8 · 9–${ck_total}행")" "$(sed -n "5,${ck_total}p" "$O")" "check --out: E2 의 두 범위의 줄을 차례로 낸다"
+assert_not_contains "$(cat "$T/out.txt")" "맡지 않은 줄" "check --out: 남은 것이 출처 줄(1행)뿐이면 맡지 않은 줄 머리가 없다"
+assert_eq "$(tcheck "$T/ck-less.md")" "0" "check --out: 한 줄 줄인 표도 종료 코드는 그대로 0"
+assert_eq "$(after_line "맡지 않은 줄 4–4행")" "$(sed -n 4p "$O")" "check --out: 줄인 한 줄의 글이 맡지 않은 줄 머리 아래에 있다"
+assert_eq "$(tcheck "$T/x1.md")" "0" "check --out: 여러 구간에 남은 줄이 있는 표 rc 0"
+assert_eq "$(after_line "맡지 않은 줄 ")" "$(sed -e 2,4d -e 9,12d "$O" | grep -v '^<!-- 출처: ' | grep -v '^[[:space:]]*$')" "check --out: 맡지 않은 줄은 출처 줄 · 빈 줄을 뺀 나머지 전부다"
+[ "$(sed -e 2,4d -e 9,12d "$O" | grep -c '^<!-- 출처: ')" -gt 1 ] && [ "$(sed -e 2,4d -e 9,12d "$O" | grep -c '^[[:space:]]*$')" -gt 0 ] && ok "픽스처: 범위 밖에 출처 줄 여럿과 빈 줄이 있다" || no "픽스처: 범위 밖에 출처 줄이나 빈 줄이 없다"
+cell "$T/ck-less.md" "$T/ck-un.md" E1 "배정 번호" "D2 · «ext-a» · S1"
+assert_eq "$(tcheck "$T/ck-un.md")" "1" "check --out: 미배정이 있으면 rc 1"
+assert_contains "$(cat "$T/out.txt")" "roadmap-table: FAIL 미배정 1" "check --out: 미배정 셈 줄"
+assert_eq "$(after_line "맡지 않은 줄 4–4행")" "$(sed -n 4p "$O")" "check --out: 셈이 FAIL 이어도 원문과 맡지 않은 줄을 낸다"
+ck_unknown() {  # ck_unknown <라벨> — 화면이 위험 줄과 UNKNOWN 한 줄뿐이다
+  assert_eq "$(sed 's/^\(roadmap-table: UNKNOWN\) ..*/\1/' "$T/out.txt")" "$(printf 'brief-risk: OK\nroadmap-table: UNKNOWN')" "$1"
+}
+cell "$T/x1.md" "$T/ck-far.md" E2 "지시 원문 범위" "9–$((ck_total + 1))"
+assert_eq "$(tcheck "$T/ck-far.md")" "1" "check --out: 범위가 사본 밖이면 rc 1"
+ck_unknown "check --out: 범위가 사본 밖이면 UNKNOWN 한 줄뿐이다"
+assert_contains "$(cat "$T/out.txt")" "E2: 지시 원문 범위 9–$((ck_total + 1))" "check --out: 사본 밖인 행과 범위를 짚는다"
+assert_eq "$(tcheck "$T/x1.md" t-none)" "1" "check --out: 원자료 사본이 없으면 rc 1"
+ck_unknown "check --out: 원자료 사본이 없으면 UNKNOWN 한 줄뿐이다"
+assert_contains "$(cat "$T/out.txt")" "${RD}t-none/intent/original.md" "check --out: 읽지 못한 사본의 경로를 짚는다"
+[ "$(snap "$W")" = "$ck_before" ] && ok "check --out 은 아무것도 쓰지 않는다" || no "check --out 이 나무를 바꿨다"
+mkdir -p "$W/${RD}t-broken/intent" && printf '출처 줄이 없는 글\n' > "$W/${RD}t-broken/intent/original.md"
+assert_eq "$(tcheck "$T/x1.md" t-broken)" "1" "check --out: 구간으로 읽히지 않는 사본 rc 1"
+ck_unknown "check --out: 구간으로 읽히지 않는 사본이면 UNKNOWN 한 줄뿐이다"
+rm -r "$W/${RD}t-broken"
 
 # 번호만 옮긴다(E1 의 D2 를 E2 로) — 목표 · 범위는 그대로
 cell "$T/x1.md" "$T/m0.md" E1 "배정 번호" "C1 · «ext-a» · S1"
@@ -994,6 +1087,42 @@ assert_eq "$(jobnew --name chk-job --branch fix/x --paths a.py --goal "목표" <
 assert_eq "$(check)" "0" "job new 를 마친 t1 이 구조 검사를 통과한다"
 assert_eq "$(g rev-parse HEAD)" "$head0" "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다"
 [ ! -s "$T/jobnew-moved.txt" ] && ok "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다 — job new 를 돌린 브랜치의 끝도 그대로다" || no "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다 — job new 를 돌린 브랜치의 끝이 움직였다: $(cat "$T/jobnew-moved.txt")"
+
+# ── 읽지 못한 까닭 — 끊어진 링크 · 파일이 아닌 경로는 어긋남(1), 권한 같은 읽기 실패는 검사 불가(3) (AC11) ──────────
+why() {  # why <기대 rc> <경로> <까닭의 앞> <라벨>
+  assert_eq "$(check)" "$1" "까닭: $4 — 종료 코드"
+  assert_contains "$(cat "$T/chk.txt")" "$2: $3" "까닭: $4"
+}
+for f in "${RD}t1/RULES.md" "${RD}t1/intent/original.md" "${RD}t1/jobs/E1/INTENT.md" "${RD}t1/jobs/E1/sources.md" "${RD}worker/CLAUDE.md"; do
+  mv "$W/$f" "$T/kept" && ln -s nowhere.md "$W/$f"; why 1 "$f" "가리키는 파일이 없는 링크" "끊어진 링크 ${f##*/}"
+  rm "$W/$f"; why 1 "$f" "없다" "없는 파일 ${f##*/}"
+  mkdir "$W/$f"; why 1 "$f" "파일이 아니다" "파일 자리가 폴더 ${f##*/}"; rmdir "$W/$f"
+  cp "$T/kept" "$W/$f"
+  if [ "$(id -u)" != 0 ]; then
+    chmod 000 "$W/$f"; why 3 "$f" "읽지 못했다 — " "읽기 실패 ${f##*/}"; chmod 644 "$W/$f"
+  fi
+  assert_eq "$(check)" "0" "까닭: 되돌리면 통과 ${f##*/}"
+done
+cp "$W/${RD}t1/jobs/E1/INTENT.md" "$T/kept"; printf '\377\n' >> "$W/${RD}t1/jobs/E1/INTENT.md"
+why 1 "${RD}t1/jobs/E1/INTENT.md" "UTF-8 이 아니다" "UTF-8 이 아닌 INTENT.md"; cp "$T/kept" "$W/${RD}t1/jobs/E1/INTENT.md"
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$W/${RD}t1/jobs/E1"; assert_eq "$(check)" "3" "까닭: 과제 폴더를 읽지 못하면 3"
+  assert_not_contains "$(cat "$T/chk.txt")" "Traceback" "까닭: 과제 폴더를 읽지 못해도 죽지 않는다"; chmod 755 "$W/${RD}t1/jobs/E1"
+  chmod 311 "$W/${RD}t1/jobs/E1"; why 3 "${RD}t1/jobs/E1" "읽지 못했다 — " "이름 목록만 읽지 못하는 과제 폴더"; chmod 755 "$W/${RD}t1/jobs/E1"
+  chmod 311 "$W/${RD}t1/jobs"; why 3 "${RD}t1/jobs" "읽지 못했다 — " "이름 목록을 읽지 못하는 jobs"; chmod 755 "$W/${RD}t1/jobs"
+  chmod 444 "$W/${RD}t1/jobs"; why 3 "${RD}t1/jobs/E1/results" "읽지 못했다 — " "결과 폴더가 있는지 알 수 없다"
+  why 3 "${RD}t1/jobs/E3" "읽지 못했다 — " "블록 없는 이름이 폴더인지 알 수 없다"; chmod 755 "$W/${RD}t1/jobs"
+  for at in "000 ${RD}t1" "444 ${RD}t1" "000 ${RD%/}"; do   # 로드맵까지 닿지 못하는 폴더
+    chmod "${at%% *}" "$W/${at#* }"; why 3 "${RD}t1/roadmap.md" "읽지 못했다 — " "읽을 수 없는 폴더 ${at}"
+    assert_not_contains "$(cat "$T/chk.txt")" "Traceback" "까닭: 읽을 수 없는 폴더 ${at} — 죽지 않는다"; chmod 755 "$W/${at#* }"
+  done
+  # 생성기는 검사 불가면 쓰지 않고 멈춘다
+  chmod 000 "$W/${RD}t1/RULES.md"; assert_eq "$(orig)" "1" "까닭: 규칙 파일을 읽지 못하면 original 은 멈춘다"
+  assert_contains "$(cat "$T/out.txt")" "검사 불가 — ${RD}t1/RULES.md: 읽지 못했다 — " "까닭: original 이 그 까닭을 말한다"; chmod 644 "$W/${RD}t1/RULES.md"
+else
+  echo "알림: root 로 돌아 권한이 막지 않는다 — 읽기 실패 사례를 건너뛰었다"
+fi
+assert_eq "$(check)" "0" "까닭: 권한을 되돌린 t1 이 통과한다"
 
 # ── 출처 커밋이 사라진 팀 폴더 (최종 리뷰 Important 1) ────────────────────────────
 # 브랜치에서 framing audit 을 고쳐 커밋 → create --layout team → 그 브랜치를 squash 로 main 에 머지 → 새 clone.
@@ -1520,6 +1649,13 @@ assert_contains "$(cat "$T/out.txt")" "아무것도 쓰지 않았다" "머지 �
 assert_contains "$(cat "$T/out.txt")" "[spec-distill] 지시 원문 범위는 이 브랜치의 INTENT.md 에서 읽는다 — 과제 브랜치의 INTENT.md 를 고쳤으면 그 브랜치가 이 브랜치에 합쳐진 뒤에 같은 표로 다시 돌아야 0 이다(그 전에는 같은 고칠 글을 다시 내고 종료 코드 4 다)" "넘김 C: 범위를 고칠 때 어느 INTENT.md 를 읽는지와 0 이 되는 때를 말한다"
 assert_eq "$(grep -c '손으로 고칠 것 — ' "$T/out.txt")" "1" "넘김 C: 덧붙인 줄은 고칠 것 머리 줄로 세지 않는다"
 [ "$(snap "$MG")" = "$b_mg" ] && ok "머지 보호 양의 짝: 범위만 바꾼 표 — 쓰지 않았다" || no "머지 보호 양의 짝: 범위만 바꾼 표인데 나무가 바뀌었다"
+# 범위를 과제 브랜치의 INTENT.md 에서만 고쳤다 — 그 브랜치가 합쳐지기 전에는 4, 합쳐진 뒤 같은 표는 0. 뒤 단언이 mg 의 지금 상태에 기대므로 사본에서 한다
+MG0="$MG"; cp -R "$MG" "$T/mg5"; MG="$T/mg5"; I5="$MG/${RD}mg/jobs/E2/INTENT.md"
+gx "$MG" checkout -qb feature/t-e2-range && sed 's/9–12행/9–13행/' "$MG0/${RD}mg/jobs/E2/INTENT.md" > "$I5" && gx "$MG" commit -qam "E2 범위" && gx "$MG" checkout -q main
+assert_eq "$(mgupdate "$T/mg-range2.md")" "4" "재분해: 과제 브랜치에서만 고쳤으면 4"
+gx "$MG" merge -q --no-edit feature/t-e2-range
+assert_eq "$(mgupdate "$T/mg-range2.md")" "0" "재분해: 그 브랜치가 합쳐진 뒤 같은 표는 0"
+MG="$MG0"
 cell "$T/mgx.md" "$T/mg-goal2.md" E2 "의도" "머지 안 된 E2 의 새 의도"
 assert_eq "$(mgupdate "$T/mg-goal2.md")" "4" "넘김 C 음의 짝: 범위가 같고 의도만 바뀐 표는 종료 코드 4"
 assert_not_contains "$(cat "$T/out.txt")" "지시 원문 범위는 이 브랜치의 INTENT.md 에서 읽는다" "넘김 C 음의 짝: 범위가 같으면 그 줄을 내지 않는다"

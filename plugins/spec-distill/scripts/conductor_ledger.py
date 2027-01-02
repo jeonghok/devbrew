@@ -32,10 +32,16 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   record --human K --roadmap R --job J [--plan n] [--gate G]   리더 세션 기록의 질문 창 답에서만 사람 줄을 적는다.
                                                        0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 확인 못 함
   human-check --roadmap R --job J                      그 과제의 사람 줄마다 대조 판정 · 있어야 하는데 없는 줄(team 형식). 아무것도 쓰지 않는다.
-                                                       0 모두 지남 · 1 그 밖 · 2 사용법 · 3 읽지 못함
-  defer-answer --spec <설계문서> --giver E --item 항목 --to 버림|새 에픽 [--bundle 묶음] --date D --choice 고른글   미룸 답 줄
-  handoff-confirm --spec <받는 쪽 설계문서> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거   넘김 확인 줄
-                                                       둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함(옛 형식에만 쓴다)
+                                                       0 모두 지남(같은 관문의 뒤 줄이 지난 낡음 포함) · 1 그 밖 · 2 사용법 · 3 읽지 못함
+  defer-answer --spec <설계문서 | 산출물> --giver E --item 항목 --to 버림|새 에픽 [--bundle 묶음] --date D --choice 고른글 [--roadmap R]
+                                                       미룸 답 줄. 과제 폴더 밖 문서의 형식은 --roadmap 으로, 안 주면 문서
+                                                       머리말의 roadmap: 으로 가른다. 둘 다 없으면 쓰지 않고 3
+  handoff-confirm --spec <받는 쪽 설계문서 | INTENT.md> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거 [--roadmap R]
+                                                       넘김 확인 줄. 두 문서가 모두 과제 폴더 밖이면 준 문서의 형식을 위와
+                                                       같이 가른다
+                                                       둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함 ·
+                                                       형식을 모름.
+                                                       새 형식이면 그 과제 INTENT.md 의 결정 기록에 적는다
   finish-check --roadmap R                             0 남은 넘김 없음 · 1 남은 넘김이 있다 · 3 읽지 못함
   resource-dir --roadmap R [--session S] --kind tmp|relay|report --name 이름 [--epic E] [--purpose 용도]
                                                        자원 폴더를 만들고 경로 한 줄을 낸다. tmp 는 부를 때마다 새 폴더이고 `## 자원` 에
@@ -60,6 +66,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import stat
 import subprocess
@@ -288,10 +295,29 @@ def _bullet(line: str) -> str:
     return line if line.startswith("- ") else "- " + line
 
 
-def _refuse_answer(line: str) -> None:
-    """미룸 답 줄이면 Fail(2) — 표와 맞춰 보고 쓰는 defer-answer 만 적는다."""
+def _refuse_answer(line: str, queued=None) -> None:
+    """미룸 답 줄이면 Fail(2) — 표와 맞춰 보고 쓰는 defer-answer 만 적는다. 쌓인 기록의 줄이면 queued 에 flush 의 인자를 준다 —
+    글에 그 줄을 빼는 명령을 더한다."""
     if _bullet(line).startswith(ANSWER_PREFIX):
-        raise Fail(2, "미룸 답 줄은 defer-answer 로만 적는다 — 쓰지 않았다")
+        raise Fail(2, "미룸 답 줄은 defer-answer 로만 적는다 — 쓰지 않았다" + (
+            "" if queued is None else ". 쌓인 기록에서 그 줄을 이 명령으로 빼고 defer-answer 로 적는다: " + _drop_command(queued, line)))
+
+
+def _drop_command(a, text: str) -> str:
+    """쌓인 기록에서 글 칸이 text 인 줄을 빼는 명령 — a(flush 의 인자)의 로드맵 · 세션 그대로."""
+    words = ["--root", a.root] if a.root else []
+    words += ["drop", "--roadmap", a.roadmap, "--session", a.session, "--section", PENDING, "--where", "글=" + text]
+    return " ".join(["conductor_ledger.py"] + [_shell_word(w) for w in words])
+
+
+def _shell_word(word: str) -> str:
+    """셸 낱말 하나. visible 이 바꿔 보이는 글자가 있으면 그 글자를 바이트로 적은 `$'…'` 꼴이다 — 화면의 글을 그대로 돌려도 같은 값이 된다.
+    작은따옴표 · 역슬래시도 바이트로 적는다 — 대화형 bash 3.2 의 `!` 확장은 `\\'` 를 따옴표의 끝으로 보고 그 뒤를 펼친다."""
+    CB, _LS = _seat()
+    if CB.visible(word) == word:
+        return shlex.quote(word)
+    return "$'%s'" % "".join(c if CB.visible(c) == c and c not in "\\'"
+                             else "".join("\\%03o" % b for b in c.encode("utf-8")) for c in word)
 
 
 def insert_record(text: str, line: str) -> str:
@@ -553,6 +579,14 @@ def _doc(root, b: dict, path: str):
     return text if rc == 0 else None
 
 
+def _team_doc(root, b: dict, path: str) -> tuple:
+    """새 형식의 (문서 글, 읽지 못한 까닭) — 읽지 못하면 글이 None 이고, 까닭은 링크라서 읽지 않았을 때만 안다."""
+    import roadmap_status
+    rs = roadmap_status.Git(str(root)).without_links()
+    text = rs.blob(_ref(b), path)
+    return text, rs.why(_ref(b), path) if text is None else ""
+
+
 HANDOFF_STOP = "PR 인계를 읽지 못했다 — %s"
 
 
@@ -747,9 +781,10 @@ def _gate_on(root) -> bool:
     return repo_defaults.human_gate_on(str(root))
 
 
-def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False) -> tuple:
+def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False, queued=None) -> tuple:
     """(새 글, 더한 줄 수) — 결정 기록에 줄들을 차례로 더한 글. 못 받는 줄이면 Fail(2), 결정 기록 칸을 못 읽으면 Fail(3)
-    — 둘 다 아무것도 쓰지 않는다. 같은 줄이 이미 있으면 더하지 않는다(team_files.append_decision).
+    — 둘 다 아무것도 쓰지 않는다. 미룸 답 줄도 Fail(2) 다(_refuse_answer — queued 는 쌓인 기록을 옮기는 flush 의 인자).
+    같은 줄이 이미 있으면 더하지 않는다(team_files.append_decision).
     사람 줄 종류가 하나라도 있고 human_gate 가 켜져 있으면 Fail(2) — 사람 줄은 record --human(human_ok)만 적는다(AC3)."""
     if not human_ok:
         kinds = []
@@ -759,6 +794,8 @@ def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False) -
                 kinds.append(kind)
         if kinds and _gate_on(root):
             raise Fail(2, HUMAN_BY_ARGS % " · ".join(kinds))
+    for line in lines:
+        _refuse_answer(line, queued)
     text = _read(intent)
     added = 0
     for line in lines:
@@ -1123,13 +1160,13 @@ def c_add(root, a) -> int:
                       "레포 설정 파일(%s)에 올리자고 알린다" % repo_defaults.SETTINGS_FILE)
     if a.section in cs.RETIRED_SECTIONS:
         raise Fail(2, "%s 절은 옛 절이라 쓰지 않는다(읽을 때 버린다)" % a.section)
+    if a.section == PENDING:   # 형식 · 자리와 상관없이 — 쌓이면 flush 가 그 에픽의 다른 줄까지 옮기지 못한다
+        _refuse_answer(row["글"])
     told, replaced = (), []
     if a.section == PENDING:
         _CB, LS = _seat()
         seat = _ask_seat(root, a)
-        if seat is None:
-            _refuse_answer(row["글"])
-        elif seat.state == "받음":   # M14 — 상태 브랜치 자리
+        if seat is not None and seat.state == "받음":   # M14 — 상태 브랜치 자리
             kind = HL.is_human(_bullet(row["글"]))
             if kind and _gate_on(root):   # M15 — 사람 줄은 record --human 으로만
                 raise Fail(2, HUMAN_BY_ARGS % kind)
@@ -1139,7 +1176,7 @@ def c_add(root, a) -> int:
             print("적었다 — %s: %s" % (a.section, a.cells))
             _tell(seat.notes + res.notes)
             return 0
-        else:
+        elif seat is not None:
             told = seat.notes + (LS.PENDING_NO_BRANCH if seat.state == "없음" else LS.PENDING_ON_MACHINE,)
 
     def change(d):
@@ -2053,7 +2090,7 @@ def _human_target(root, a, record: bool = False) -> Target:
     cur = cur if rc == 0 and cur else None
     if cur != write:
         raise Fail(1, "이 worktree 는 %s 다 — %s 를 체크아웃한 worktree 에서 부른다" % (cur or "브랜치 없는 HEAD", write))
-    rs = roadmap_status.Git(str(root))
+    rs = roadmap_status.Git(str(root)).without_links()
     tip = rs.commit("HEAD")
     if tip is None:
         raise Fail(3, "HEAD 커밋을 읽지 못했다")
@@ -2062,6 +2099,8 @@ def _human_target(root, a, record: bool = False) -> Target:
     path = team.job(a.job, name)
     committed = rs.blob(tip, path)
     if committed is None:
+        if rs.why(tip, path):
+            raise Fail(1 if rs.gone(tip, path) else 3, "커밋된 %s" % rs.unread(tip, path))
         raise Fail(1, "%s 이 커밋돼 있지 않다" % path)
     try:
         working = (Path(root) / path).read_text(encoding="utf-8")
@@ -2258,7 +2297,7 @@ def _check_job(root, a) -> tuple:
     if team_layout.job_name_problem(a.job):
         raise Fail(2, "과제 이름이 아니다: %r" % a.job)
     report = _status(root, roadmap)
-    rs = roadmap_status.Git(str(root))
+    rs = roadmap_status.Git(str(root)).without_links()
     main = _default_sha(root)
     reader = team_status.Reader(rs, main, team, lambda path: rs.blob(main, path), lambda path: rs.absent(main, path))
     block = next((b for b in _roadmap_blocks(root, roadmap) if b.get("id") == a.job and b.get("kind") != "decision"), None)
@@ -2294,6 +2333,9 @@ def _check_traces(rs, team, job: str, tips: list) -> tuple:
         plans.update(n for n in names if team_layout.plan_number(n) is not None)
         results.update(found)
         text = rs.blob(tip, team.intent(job))
+        why = rs.why(tip, team.intent(job)) if text is None else ""
+        if why:
+            raise Fail(3, "결정 기록 칸을 읽지 못했다(%s): %s — %s" % (tip[:8], team.intent(job), why))
         if text is not None:
             try:
                 got += [x.name for x in team_files.received(text)[0] if x.name not in got]
@@ -2303,6 +2345,8 @@ def _check_traces(rs, team, job: str, tips: list) -> tuple:
 
 
 NOT_COUNTED = "줄로 세지 않는다"
+RENEWED = "승인한 판 뒤에 본문이 바뀌었지만, 같은 관문의 뒤 줄이 지금 본문으로 지난다 — 할 일이 없다"
+RENEWED_SKIP = "승인한 판 뒤에 본문이 바뀌었지만, 같은 관문을 뒤에 건너뛰었다 — 할 일이 없다"
 
 
 def _counts_off(scope, raw: str) -> bool:
@@ -2325,6 +2369,20 @@ def _retry_of(gate: str) -> tuple:
     return g.plan, g.attempt
 
 
+def _renewed(got, later: list) -> str:
+    """낡은 줄 뒤에 같은 관문의 줄이 지났으면 할 일이 없는 까닭, 아니면 빈 글 — 본문을 고친 뒤 다시 승인받았거나 그 관문을
+    건너뛴 것이다. 건너뜀 줄은 지금 본문과 견주지 않으므로 견줬다고 하지 않는다."""
+    def gate(verdict):
+        line = verdict.line
+        if line.kind in (HL.KIND_SPEC, HL.KIND_PLAN):
+            return HL.gate_name(line.kind, line.plan)   # 그 관문의 건너뜀 줄이 관문 칸에 적는 이름
+        return line.gate or line.kind
+    kinds = [x.line.kind for x in later if x.verdict == HL.PASS and gate(x) == gate(got)] if got.verdict == HL.STALE else []
+    if not kinds:
+        return ""
+    return RENEWED if any(kind != HL.KIND_SKIP for kind in kinds) else RENEWED_SKIP
+
+
 def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
     """그 종류(와 계획)의 줄이 하나라도 있는가 — 그 관문 이름의 건너뜀 줄도 센다. 꼴을 못 읽은 계획 검토 줄은 어느 계획의 것인지 모른다."""
     name = HL.gate_name(kind, plan) if kind in (HL.KIND_SPEC, HL.KIND_PLAN) else None
@@ -2341,7 +2399,7 @@ def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
 
 def c_human_check(root, a) -> int:
     """human-check — 그 과제의 사람 줄마다 대조 판정을 보이고, 관문 표로 있어야 하는데 줄이 하나도 없는 자리를 드러낸다(J24).
-    아무것도 쓰지 않는다. 0 모두 지남 · 1 지나지 못한 줄이나 없는 줄 · 2 사용법 · 3 읽지 못함."""
+    낡은 줄은 같은 관문의 뒤 줄(다시 승인 · 건너뜀)이 지나면 실패로 치지 않는다. 아무것도 쓰지 않는다. 0 모두 지남(그런 낡은 줄 포함) · 1 그 밖의 지나지 못한 줄이나 없는 줄 · 2 사용법 · 3 읽지 못함."""
     team, rs, reader, main, branches, merged, plain, warns = _check_job(root, a)
     pick, open_tips, notes = _check_tips(rs, branches, merged, main)
     every = reader.job_tips(branches)
@@ -2357,7 +2415,7 @@ def c_human_check(root, a) -> int:
     for note in warns + notes + list(more):
         out.append("알림: %s" % note)
     told = len(out)   # 이력 알림은 판정이 끝난 뒤 지금의 알림 줄들 바로 뒤에 넣는다
-    shown = 0
+    shown, judged = 0, []
     for raw in lines:
         if HL.is_human(raw) is None:
             continue
@@ -2375,10 +2433,14 @@ def c_human_check(root, a) -> int:
             got = _match_unplanned(scope_at, open_tips, main, raw)
         else:   # 계획 번호가 있는 줄 · 꼴을 못 읽은 줄(끝과 상관없이 근거 없음)은 고른 끝 하나에서 본다
             got = HL.match(scope_at(pick(parsed.plan if parsed is not None else None)), raw)
+        judged.append((raw, got))
+    for at, (raw, got) in enumerate(judged):
         out.append("%s — %s" % (got.verdict, raw))
-        if got.verdict != HL.PASS:
-            out.append("    사유: %s" % got.why)
-            ok = False
+        if got.verdict == HL.PASS:
+            continue
+        renewed = _renewed(got, [x for _raw, x in judged[at + 1:]])
+        out.append("    사유: %s" % (renewed or got.why))
+        ok = ok and bool(renewed)
     plans, results, received = _check_traces(rs, team, a.job, every)
     for kind, plan, trace in HL.expected(plain, plans, results, received):
         scope = scope_at(pick(plan))
@@ -2444,7 +2506,7 @@ def c_flush(root, a) -> int:
     if intent is not None:
         if on_branch:
             return _flush_seat(root, a, intent, rows, seen)
-        text, moved = _append_decisions(root, intent, [r["글"] for r in rows])
+        text, moved = _append_decisions(root, intent, [r["글"] for r in rows], queued=a)
         if moved:
             write_atomic(intent, text)
         with _after_first_write([FLUSH_WROTE % moved] if moved else [], ["기계 상태의 %d줄" % len(rows)]):
@@ -2499,7 +2561,7 @@ def _flush_seat(root, a, intent: Path, machine: list, seen: tuple) -> int:
         from_pending.append(r)
     texts = [r["글"] for r in from_machine + from_pending]
     try:
-        text, moved = _append_decisions(root, intent, texts)
+        text, moved = _append_decisions(root, intent, texts, queued=a)
     except Fail as exc:   # 사유가 남이 쓴 줄을 담을 수 있다
         raise Fail(exc.rc, CB.visible(str(exc)))
     if moved:
@@ -2793,8 +2855,8 @@ def c_pr_record(root, a) -> int:
     return 0
 
 
-def _unread(spec: str, b: dict) -> str:
-    return "셀 수 없음 — %s 을 %s 에서 읽지 못했다" % (spec, _ref(b))
+def _unread(spec: str, b: dict, why: str = "") -> str:
+    return "셀 수 없음 — %s 을 %s 에서 읽지 못했다" % (spec, _ref(b)) + (" — " + why if why else "")
 
 
 def c_audit(root, a) -> int:
@@ -2816,11 +2878,11 @@ def c_audit(root, a) -> int:
         add("설계문서", ["셀 수 없음 — %s" % (b.get("reason") or "단계를 알 수 없다")], 0, True)
         specs = []
     for spec in specs:
-        text = _doc(root, b, spec)
+        text, why = _team_doc(root, b, spec) if team else (_doc(root, b, spec), "")
         texts[spec] = text
         if text is None:
             for label in ("기각한 번호", "미룸") + (() if team else ("판정",)):
-                add("%s(%s)" % (label, spec), [_unread(spec, b)], 0, True)
+                add("%s(%s)" % (label, spec), [_unread(spec, b, why)], 0, True)
             continue
         label = "기각한 번호(%s)" % spec
         try:
@@ -2977,10 +3039,12 @@ def c_review_pack(root, a) -> int:
         warns.append(str(exc))
     put("handoffs.md", handoffs + "\n")
     import review_intents  # 상태 계산을 끌어오므로 늦게 불러온다
+    import roadmap_status
     try:
         intents, more = review_intents.build(_status(root, a.roadmap), a.epic, tip,
                                              lambda *args: git(root, "-c", "core.quotePath=false", *args,
-                                                               env=dict(os.environ, LC_ALL="C")))
+                                                               env=dict(os.environ, LC_ALL="C")),
+                                             roadmap_status.Git(str(root)).without_links())
         warns.extend(more)
     except Fail as exc:
         intents, more = review_intents.uncountable(exc)
@@ -3235,9 +3299,9 @@ COMMANDS = {
     "defer-answer": (c_defer_answer, lambda p: (_deferred(p), p.add_argument("--to", required=True,
                                                                              choices=(RECEIVER_DROP, RECEIVER_NEW)),
                                                 p.add_argument("--bundle"), p.add_argument("--date", required=True),
-                                                p.add_argument("--choice", required=True))),
+                                                p.add_argument("--choice", required=True), p.add_argument("--roadmap"))),
     "handoff-confirm": (c_handoff_confirm, lambda p: (_deferred(p), p.add_argument("--giver-spec", required=True),
-                                                      p.add_argument("--basis", required=True))),
+                                                      p.add_argument("--basis", required=True), p.add_argument("--roadmap"))),
     "finish-check": (c_finish_check, lambda p: p.add_argument("--roadmap", required=True)),
     "human-check": (c_human_check, lambda p: (p.add_argument("--roadmap", required=True), p.add_argument("--job", required=True))),
     "rulings": (c_rulings, lambda p: (p.add_argument("--report", required=True),

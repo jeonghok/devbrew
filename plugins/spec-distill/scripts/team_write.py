@@ -293,16 +293,75 @@ def render_team_roadmap(template: str, rows, idx, title, brief_rel, roadmap_rel,
     return R.render_roadmap(team_template, rows, idx, title, brief_rel, roadmap_rel, history, layout=team_layout.LAYOUT_TEAM)
 
 
+def common_templates(roadmaps_dir: str) -> list:
+    """[(공통 문서의 레포 상대 경로, 틀 경로), …] — 역할 문서 둘 · HANDBOOK."""
+    templates = [team_files.role_template(r) for r in team_layout.ROLES] + [team_files.TEMPLATES / team_layout.HANDBOOK_FILE]
+    return list(zip(team_layout.common_docs(roadmaps_dir), templates))
+
+
 def seed_common(top: Path, roadmaps_dir: str, W) -> dict:
-    """로드맵 폴더 바로 아래의 공통 문서(역할 문서 둘 · HANDBOOK) 가운데 없는 것의 {Path: 틀 글}. 있는 것은 건드리지 않는다."""
-    pairs = [(team_layout.role_doc(roadmaps_dir, r), team_files.role_template(r)) for r in team_layout.ROLES]
-    pairs.append((team_layout.handbook(roadmaps_dir), team_files.TEMPLATES / team_layout.HANDBOOK_FILE))
+    """로드맵 폴더 바로 아래의 공통 문서 가운데 없는 것의 {Path: 틀 글}. 있는 것은 건드리지 않는다."""
     out = {}
-    for rel, template in pairs:
+    for rel, template in common_templates(roadmaps_dir):
         _refuse_links(top, rel, W)
         if not os.path.lexists(str(top / rel)):
             out[top / rel] = W.read(template, keep_newlines=True)
     return out
+
+
+def _git_paths(top: Path, paths: list, W, *flags) -> set:
+    """`git ls-files <flags>` 가 paths 로 낸 레포 상대 경로들(부르는 쪽이 자기 경로가 들었는지 본다). git 이 실패하면 Refused."""
+    rc, out = team_check.git_bytes(top, "ls-files", "-z", "--full-name", *flags, "--", *paths)
+    if rc != 0:
+        raise W.Refused("git 이 아는 파일 목록을 읽지 못했다(종료 코드 %d)" % rc)
+    return {os.fsdecode(p) for p in out.split(b"\0") if p}
+
+
+def kept_common(top: Path, roadmaps_dir: str, W) -> list:
+    """미리 있어 그대로 둔 공통 문서 가운데 커밋된 적이 없고 틀과 글이 다른 것 — 커밋 걸음이 로드맵과 함께 싣는다는 알림 줄들."""
+    pairs = [(rel, t) for rel, t in common_templates(roadmaps_dir) if (top / rel).is_file()]
+    tracked = _git_paths(top, [rel for rel, _t in pairs], W, "--cached") if pairs else set()
+    return [PREFIX + "알림: 미리 있던 %s 를 그대로 뒀다 — 커밋된 적이 없는 파일이고, 기본 브랜치에도 없으면 로드맵과 함께 커밋된다" % rel
+            for rel, t in pairs if rel not in tracked and (top / rel).read_bytes() != t.read_bytes()]
+
+
+def new_common_docs(top: Path, roadmaps_dir: str, base: str, W) -> tuple:
+    """(커밋할 공통 문서, 두 곳 모두에 없는 문서, 알림 줄들). 커밋할 것은 작업 트리에 있고 base 의 트리에 없는 것이다. base 에
+    있는데 이 브랜치에서는 추적되지 않는 것은 알린다 — 남아 있으면 base 를 합칠 때 git 이 멈춘다. base 가 커밋이 아니거나 git 이
+    실패하면 Refused."""
+    commit = team_check._commit_of(top, base)
+    if commit is None:
+        raise W.Refused("%s 를 커밋으로 읽지 못했다" % base)
+    docs, templates = team_layout.common_docs(roadmaps_dir), dict(common_templates(roadmaps_dir))
+    tracked = _git_paths(top, list(docs), W, "--cached")
+    out, gone, said = [], [], []
+    for rel in docs:
+        here = os.path.lexists(str(top / rel))
+        rc, _out = team_check.git_bytes(top, "rev-parse", "--verify", "--quiet", "%s:%s" % (commit, rel))
+        if rc not in (0, 1):   # 0 있다 · 1 없다
+            raise W.Refused("%s 에 %s 가 있는지 git 에서 읽지 못했다(종료 코드 %d)" % (base, rel, rc))
+        if rc == 1:
+            (out if here else gone).append(rel if here else "%s(틀: %s)" % (rel, templates.get(rel, "없음")))
+        elif here and rel not in tracked:
+            said.append(PREFIX + "알림: %s 는 %s 에 이미 있어 커밋할 목록에 넣지 않았다 — 이 브랜치에서는 추적되지 않는 파일이라 그대로 두면 "
+                        "그 브랜치를 합칠 때 git 이 멈춘다. 합치기 전에 지우거나 옮긴다" % (rel, base))
+    return out, gone, said
+
+
+def check_committable(top: Path, team, blocks: list, W):
+    """생성기가 로드맵 폴더에 만드는 파일이 모두 있고 git 이 무시하지 않는가 — 아니면 Refused. `git add <폴더>` 는 무시된 파일을
+    말없이 빼므로 커밋이 성공해도 다른 자리에서 받은 팀 폴더가 깨진다."""
+    need = [team.roadmap, team.rules, team.original, team.path(GITATTRIBUTES_FILE)]
+    for b in blocks:
+        if b["kind"] == R.KIND_BUNDLE:
+            need += [team.intent(b["id"]), team.sources(b["id"]), team.keep(b["id"])]
+    gone = [p for p in need if not os.path.lexists(str(top / p))]
+    if gone:
+        raise W.Refused("생성기가 만든 파일이 없다 — %s" % " · ".join(gone))
+    known = _git_paths(top, need, W, "--cached", "--others", "--exclude-standard")
+    ignored = [p for p in need if p not in known]
+    if ignored:
+        raise W.Refused("git 무시 규칙에 걸려 커밋에 들지 않는 파일이 있다 — %s. 무시 규칙을 고친 뒤 다시 돌린다" % " · ".join(ignored))
 
 
 GITATTRIBUTES = "%s -text\n%s/**/%s -text\n" % (team_layout.original_rel(), team_layout.JOBS_DIR, team_layout.INTENT_FILE)
@@ -378,6 +437,7 @@ def create_files(top: Path, team, rows, idx, title, brief_rel, roadmap_rel, hist
     once.update(seed_common(top, team.roadmaps_dir, W))
     _refuse_links(top, team.path(GITATTRIBUTES_FILE), W)
     said += seed_gitattributes(_Collect(once), top, team)
+    said += kept_common(top, team.roadmaps_dir, W)
     return rewrite, once, said
 
 
@@ -413,6 +473,13 @@ def hand_fix(team, r) -> list:
             + indented(team_files.not_text(r.scope)))
 
 
+def _refuse_far_ranges(team, r, total: int, W):
+    """묶음 행의 지시 원문 범위가 원자료 사본의 total 줄 밖이면 Refused."""
+    far = ["%d–%d" % ab for ab in r.ranges if ab[1] > total]
+    if far:
+        raise W.Refused("%s: 지시 원문 범위 %s 가 %s 의 %d줄 밖이다" % (r.id, " · ".join(far), team.original, total))
+
+
 def hand_fixes(top: Path, team, old: dict, new: dict, W) -> tuple:
     """(손으로 고칠 과제 번호들, 화면 줄들) — 있던 과제(옛 행 · 새 행 모두 묶음) 가운데 의도 · 범위 · 지시 원문 범위가 옛 행
     (지시 원문 범위는 INTENT.md 에서 읽은 것)과 다른 것. 지시 원문 범위는 차례를 무시하고 견준다. 범위가 다른 과제가 있으면
@@ -425,9 +492,7 @@ def hand_fixes(top: Path, team, old: dict, new: dict, W) -> tuple:
     for r in new.values():
         if r.kind != R.KIND_BUNDLE:
             continue
-        far = ["%d–%d" % ab for ab in r.ranges if ab[1] > total]
-        if far:
-            raise W.Refused("%s: 지시 원문 범위 %s 가 %s 의 %d줄 밖이다" % (r.id, " · ".join(far), team.original, total))
+        _refuse_far_ranges(team, r, total, W)
         before = old.get(r.id)
         if before is None or before.kind != R.KIND_BUNDLE:
             continue
@@ -500,6 +565,42 @@ def range_screen(top: Path, team, rows) -> list:
     return out
 
 
+def unclaimed_screen(top: Path, team, rows) -> list:
+    """`맡지 않은 줄 <범위>행:` 줄과 그 줄들 — 원자료 사본에서 어느 묶음 행의 범위에도 들지 않은 줄 가운데 구간의 출처 줄과
+    빈 줄을 뺀 것. 하나도 없으면 []."""
+    data = (top / team.original).read_bytes()
+    lines = team_files.byte_lines(data)
+    claimed = {n for r in rows if r.kind == R.KIND_BUNDLE for a, z in r.ranges for n in range(a, z + 1)}
+    markers = {s.start - 1 for s in team_files.parse_original(data)}
+    left = [n for n, line in enumerate(lines, 1) if n not in claimed and n not in markers and line.strip()]
+    if not left:
+        return []
+    runs = []
+    for n in left:
+        if runs and runs[-1][1] == n - 1:
+            runs[-1] = (runs[-1][0], n)
+        else:
+            runs.append((n, n))
+    return ([PREFIX + "맡지 않은 줄 %s행:" % team_files.format_ranges(runs)]
+            + [lines[n - 1].decode("utf-8").rstrip("\n") for n in left])
+
+
+def original_screen(top: Path, out_dir: Path, rows, W) -> list:
+    """표 세기가 셈 줄 뒤에 낼 줄들 — range_screen 과 unclaimed_screen. 원자료 사본을 읽지 못하거나 묶음 행의 범위가 사본 밖이면
+    Refused."""
+    team = team_for(top, out_dir, W)
+    try:
+        data = (top / team.original).read_bytes()
+        team_files.parse_original(data)
+    except (OSError, team_files.FormatError) as exc:
+        raise W.Refused("원자료 사본을 읽지 못했다: %s (%s)" % (team.original, exc))
+    total = team_files.line_count(data)
+    for r in rows:
+        if r.kind == R.KIND_BUNDLE:
+            _refuse_far_ranges(team, r, total, W)
+    return range_screen(top, team, rows) + unclaimed_screen(top, team, rows)
+
+
 # ── 명령 ─────────────────────────────────────────────────────────────────────
 
 def cmd_original(a, W) -> int:
@@ -533,7 +634,7 @@ def cmd_original(a, W) -> int:
     said = framing_notice(existing, new, _record_started(top, W.rel(top, Path(a.brief))))
     shown = []   # 화면 줄은 거래 안에서 계산한다 — 커밋 뒤에는 예외가 날 일을 하지 않는다
     _refuse_links(top, team.path(GITATTRIBUTES_FILE), W)
-    txn = W.Txn()
+    txn = W.Txn(a.journal)
 
     def body():
         txn.ensure_dir(target.parent)
@@ -553,6 +654,32 @@ def cmd_original(a, W) -> int:
     print(PREFIX + "원자료 사본을 썼다: %s — 구간 %d개를 끝에 더했다" % (team.original, added))
     for line in said + shown:
         print(line)
+    return 0
+
+
+def cmd_common_docs(a, W) -> int:
+    """team 형식이면 로드맵과 함께 커밋할 공통 문서를 한 줄씩 낸다. 옛 형식이면 아무 줄도 없다. 읽지 못하면 표준 오류에 까닭을 내고 3.
+    --for-commit 이면 커밋할 파일이 모자란지도 봐서 3 으로 멈추고, 커밋하지 않고 남는 공통 문서를 표준 오류로 알린다."""
+    base = base_arg(a.base, W)
+    roadmap = Path(os.path.realpath(a.roadmap))
+    try:
+        text = W.read(roadmap)
+        if W.roadmap_layout(text) is None:
+            return 0
+        top = W.git_top(roadmap)
+        team = team_for(top, roadmap.parent, W)
+        docs, gone, said = new_common_docs(top, team.roadmaps_dir, base, W)
+        if a.for_commit:
+            if gone:
+                raise W.Refused("공통 문서가 작업 트리에도 %s 에도 없다 — %s. 틀을 그 자리에 복사한 뒤 다시 돌린다" % (base, " · ".join(gone)))
+            check_committable(top, team, parse_roadmap(text)[1], W)
+    except (W.Refused, W.Usage, OSError) as exc:
+        print(PREFIX + "함께 커밋할 파일을 정하지 못했다 — %s" % exc, file=sys.stderr)
+        return 3
+    for line in said if a.for_commit else []:
+        print(line, file=sys.stderr)
+    for rel in docs:
+        print(rel)
     return 0
 
 

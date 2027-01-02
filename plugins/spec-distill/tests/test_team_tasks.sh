@@ -437,7 +437,7 @@ assert_eq "$(grep '^거절 사유: ' "$T/check.txt")" "$(printf '거절 사유: 
   "끝에서 끝: 거절 사유 — 끝 줄 없음 · 산출물 줄 없음(설계문서가 없는 과제)"
 assert_not_contains "$(cat "$T/check.txt")" "- 결과 받음 · " "끝에서 끝: 거절(1)이면 받음 줄을 내지 않는다"
 # 브랜치를 읽지 못한 대조 — 3(검사 불가): 받음 줄을 내지 않는다
-assert_eq "$(e2e_check fix/e2e-nowhere) · $(head -1 "$T/check.txt")" "3 · 결과 대조: 검사 불가 — 브랜치 fix/e2e-nowhere 가 로컬에도 origin 에도 없다" \
+assert_eq "$(e2e_check fix/e2e-nowhere) · $(sed -n 1,2p "$T/check.txt")" "$(printf '3 · 결과 대조: 검사 불가 — implement-1.md\n검사 불가 사유: 브랜치 fix/e2e-nowhere 가 로컬에도 origin 에도 없다')" \
   "끝에서 끝: 없는 브랜치의 대조는 검사 불가(3)와 그 사유"
 assert_not_contains "$(cat "$T/check.txt")" "- 결과 받음 · " "끝에서 끝: 검사 불가(3)면 받음 줄을 내지 않는다"
 printf '산출물: docs/e2e.md\n' >> "$W/$E2E/results/implement-1.md"
@@ -476,6 +476,13 @@ SHOW_RC=0; (cd "$W" && python3 "$CP" show "$RM") > "$T/show.txt" 2>&1 || SHOW_RC
 assert_eq "$SHOW_RC" "0" "끝에서 끝: 현황 rc 0"
 assert_grep "$(cat "$T/show.txt")" "^로드맵 밖 과제:$" "끝에서 끝: 현황에 「로드맵 밖 과제:」 절"
 assert_contains "$(cat "$T/show.txt")" "    e2e-job 끝에서 끝 문서 하나 — 결과 받음 · 결과 받음 줄 있음: implement-1.md" "끝에서 끝: 현황에 그 과제의 줄"
+
+# ── 받음 줄이 가리키는 결과 파일 자리가 폴더인 과제 — 사유는 파일이 아닌 경로라는 글 그대로다 ──
+E2E_AT="$(g rev-parse HEAD)"
+g rm -q -- "$E2E/results/implement-1.md" && put "$E2E/results/implement-1.md/x.txt" "폴더인 결과 파일" && g commit -qm "결과 파일 자리가 폴더" && g push -q origin fix/e2e && again || failed "결과 파일 자리가 폴더"
+assert_eq "$RC · $(js "$T/s.json" "r['unknown_reasons']")" "3 · ['파일이 아닌 경로다(블롭이 아니다): $E2E/results/implement-1.md']" \
+  "과제: 결과 파일 자리가 폴더면 검사 불가(3)이고 사유가 그 글 그대로다"
+g reset -q --hard "$E2E_AT" && g push -q -f origin fix/e2e || failed "결과 파일 자리 되돌림"
 
 # ── 과제 훑기의 진짜 git 실패 — 브랜치 끝의 과제 폴더 트리 객체를 치운다: 실제 보고가 3 과 사유를 내고 현황이 그 사유를 보인다 ──
 g checkout -q -b fix/e2e-gone "$E2E_BASE" && printf '트리를 치울 과제\n' > "$T/said.txt" \
