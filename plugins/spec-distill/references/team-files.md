@@ -7,7 +7,7 @@ team 형식(로드맵 머리말 `layout: team`)의 폴더 · 파일 · 생성기
 ```
 REVIEW.md                        레포 맨 위 — Claude Code 공식 리뷰 지시 파일
 roadmaps/                        팀들의 집 (설정 키 roadmaps_dir)
-  HANDBOOK.md                    승격한 규칙 — 팀 간 공유
+  HANDBOOK.md                    승격한 규칙과 레포 원칙 — 팀 간 공유
   leader/CLAUDE.md               역할 문서 — 팀 간 공통
   worker/CLAUDE.md
   <로드맵>/                      팀 하나
@@ -25,7 +25,7 @@ roadmaps/                        팀들의 집 (설정 키 roadmaps_dir)
 | 파일 | 무엇만 적나 | 쓰는 사람 | 정본 |
 |---|---|---|---|
 | `REVIEW.md` | 리뷰가 지적할 것 · 심각도 · 건너뛸 것 | 사람(PR) | 기본 브랜치 |
-| `HANDBOOK.md` | 반례를 확인하고 승격한 규칙 | 리더(PR) | 기본 브랜치 |
+| `HANDBOOK.md` | 반례를 확인하고 승격한 규칙 · 팀 규칙을 거치지 않고 바로 적은 레포 원칙 | 리더(PR) | 기본 브랜치 |
 | `<역할>/CLAUDE.md` | 그 역할의 할 일 · 하지 않을 일 | 사람(PR) | 기본 브랜치 |
 | `roadmap.md` | 에픽 지도 · 결정 기록 · 재분해 이력 | 생성기 · 리더 | 기본 브랜치 |
 | `RULES.md` | 이 팀에서 나온 규칙, 한 줄에 하나 | 리더 | 리더가 쓰는 자리(§15) — 확인된 사본이 없으면 기본 브랜치 |
@@ -498,7 +498,10 @@ conductor_ledger.py human-check --roadmap <로드맵> --job <과제>
 
 ## §7 RULES.md 와 HANDBOOK.md
 
-팀 규칙 파일(`<roadmaps_dir><팀>/RULES.md`)은 그 팀에서 나온 규칙이고, 공통 규칙 파일(`<roadmaps_dir>HANDBOOK.md`)은 반례를 확인하고 승격한 규칙이다. 둘 다 한 줄에 규칙 하나다.
+팀 규칙 파일(`<roadmaps_dir><팀>/RULES.md`)은 그 팀에서 나온 규칙이고, 공통 규칙 파일(`<roadmaps_dir>HANDBOOK.md`)은 팀이 함께 따르는 규칙이다. 둘 다 한 줄에 규칙 하나다. 공통 규칙 파일에는 두 가지가 있다.
+
+- 반례를 확인하고 승격한 규칙 — 팀 규칙 파일에서 옮겨 온다(아래 「승격」).
+- 팀 규칙을 거치지 않고 바로 적은 레포 원칙 — 줄의 꼴은 같고 `반례 확인:` 칸도 반드시 있다. 기본 브랜치로 가는 PR 로 넣는다.
 
 ```
 - [테스트] 고친 곳엔 테스트 먼저 · 조건: 역할=worker, 단계=implement · 출처: R3 결정 기록 2026-11-20 · 확인: 테스트 명령을 돌려 본다
