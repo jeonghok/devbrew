@@ -592,7 +592,7 @@ t4c 와 같은 파일을 고친다. 사용자가 기다리기로 하면 t4c 가 
 - [ ] **Step 1: 펜스 규칙을 옮긴다(Task 18 의 준비).** `_long_blocks` · `_fence_mark` · `fenced_lines` 를 `section6.py` 로 옮기고 `workflow_superpowers.py` 는 그것을 쓴다. 동작은 그대로다. `conductor_ledger.py` 처럼 `workflow_superpowers.fenced_lines` 를 부르는 곳이 있으면 그 이름도 그대로 불린다. `section6` 을 링크로 싣는 quality-gates 의 테스트도 돈다.
 - [ ] **Step 2: 다시 내보내기와 낱말(Task 22 의 일부).** `conductor_state.py` 가 `roadmap_model` 에서 받아 다시 내보내기만 하는 이름을 걷고, 그 이름을 `cs.` 로 부르는 테스트와 코드를 `roadmap_model` 로 옮긴다. 잠긴 파일이 부르는 이름은 남기고 적는다. `conductor_branch.DONE_STAGES` 와 `gone_specs.py` 의 글자는 `roadmap_model.RECEIVED` 를 쓴다.
 - [ ] **Step 3: `roadmap_render.py` 의 설명 글 한 줄**을 레포 구조 경로 없이 적는다(M-69 의 반). `test_repo_literals.sh` 의 대상에 넣는 것은 둘째 단계다.
-- [ ] **Step 4: `conducting-step-2.md`** 2 · 3 · 9행의 「기다리는 질문」 을 「지금 묻는 질문」 으로, 9행의 칸은 `conductor_state.SECTIONS` 의 것으로. 3 · 5행의 `relay-<순번>.md` 를 `ask-<순번>.md` 로. **`conducting-step-3.md`** 에 감사는 걸음 2 의 판단 칸대로 한다는 한 구절.
+- [ ] **Step 4: `conducting-step-2.md`** 3 · 9행의 「기다리는 질문」 을 「지금 묻는 질문」 으로(2행은 `conducting.md` 의 걸음 표와 같은 글이고 절 이름이 아니라 둔다), 9행의 칸은 `conductor_state.SECTIONS` 의 것으로. 3 · 5행의 `relay-<순번>.md` 를 `ask-<순번>.md` 로. **`conducting-step-3.md`** 에 감사는 걸음 2 의 판단 칸대로 한다는 한 구절.
 - [ ] **Step 5: 지우기 전에 먼저 넣을 확인(B6 · B7 · B9 의 준비).** 지우지 않고 더하기만 한다. 더한 확인은 `conductor-dispatch.md` 의 지금 글과 `94a3cb2d0` 의 글에서 모두 통과하고, 사본에서 그 문장을 하나씩 빼면 실패해야 한다.
   - B9: 계획 · 구현 틀의 금지 줄 다섯과, 이 견줌만 지키던 일곱 문장(worktree 밖의 git · pathspec · 이어 부르기의 「위 금지와 마지막 보고는 그대로다」 · 사람에게 묻는 자리에서 멈춤 · 끝에 묻는 질문에서 멈춤 · PR 은 리더가 연다 · 설계문서를 되돌리지 않는다).
   - B7: 세션 꼬리의 행동 문장 아홉과 「보내기가 거절되면 … 억지로 보내지도 않는다」.
