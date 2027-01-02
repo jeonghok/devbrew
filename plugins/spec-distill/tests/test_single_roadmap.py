@@ -268,6 +268,186 @@ class Make(unittest.TestCase):
         self.assertIn("origin/HEAD", self.err)
 
 
+class MakeTeam(unittest.TestCase):
+    """새 형식(`--layout team`) — 원자료 사본이 커밋된 출처만 받고 생성기가 기본 브랜치를 읽으므로, 사례마다 원격이 있는 레포에
+    brief · audit · 상태 파일을 커밋해 둔다."""
+    SAY, SPEC = Make.SAY, Make.SPEC
+    place, make, refused, on_branch, block = Make.place, Make.make, Make.refused, Make.on_branch, Make.block
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        t = Path(os.path.realpath(tmp.name))
+        self.root = t / "repo"
+        init_bare(t / "origin.git")
+        git(t, "init", "-q", "-b", "trunk", "repo")
+        git(self.root, "remote", "add", "origin", str(t / "origin.git"))
+        git(self.root, "commit", "-q", "--allow-empty", "-m", "처음")
+        git(self.root, "push", "-q", "origin", "trunk")
+        git(self.root, "remote", "set-head", "origin", "trunk")
+        git(self.root, "switch", "-q", "-c", "feature/topic")
+        self.place("2026-01-02-topic-context")
+        git(self.root, "add", "docs")
+        git(self.root, "commit", "-q", "-m", "brief")
+        self.team = (self.root / RM).parent
+
+    def folders(self):
+        """docs 아래의 폴더들 — `refused` 는 파일만 견주므로 빈 폴더는 여기서 본다."""
+        return sorted(str(p.relative_to(self.root)) for p in (self.root / "docs").rglob("*") if p.is_dir())
+
+    def test_make_team(self):
+        rc, out = self.make(*self.SAY, "--layout", "team")
+        self.assertEqual((rc, out.splitlines()[:1]), (0, ["single-roadmap: CREATED " + RM]), out + self.err)
+        self.assertIn("\nlayout: team\n", (self.root / RM).read_text(encoding="utf-8"))
+        total = (self.team / "intent/original.md").read_bytes().count(b"\n")
+        self.assertIn("- 범위: intent/original.md 1–%d행" % total,
+                      (self.team / "jobs/E1/INTENT.md").read_text(encoding="utf-8"))
+        self.assertFalse((self.team / "E1.md").exists())
+        self.assertIn("원자료 사본을 썼다", out)              # 앞 명령의 글도 삼키지 않는다
+        self.assertEqual(self.brief.read_bytes(), BRIEF_BYTES)
+
+    def test_make_team_with_a_spec_is_a_bundle_row(self):   # 새 형식의 생성기는 「브랜치」 행을 거절한다
+        self.on_branch("feature/work", self.SPEC)
+        rc, out = self.make(*self.SAY, "--layout", "team", "--spec", self.SPEC, "--branch", "feature/work")
+        self.assertEqual(rc, 0, out + self.err)
+        self.assertIn("- 브랜치: feature/work", self.block())
+        self.assertIn("- 묶음: jobs/E1/sources.md", self.block())
+        self.assertNotIn("- spec: " + self.SPEC, self.block())
+
+    def test_make_team_with_a_flow(self):   # 선택 칸 여섯과 범위 칸이 함께 있는 표
+        rc, out = self.make(*self.SAY, "--layout", "team", "--flow", "조사", "--output", "docs/research/x.md")
+        self.assertEqual(rc, 0, out + self.err)
+        self.assertIn("- 산출물: docs/research/x.md", self.block())
+
+    def test_make_team_failure_leaves_nothing(self):   # 원자료는 써지고 생성에서 멈춘다
+        git(self.root, "remote", "remove", "origin")
+        before = self.folders()
+        self.assertIn("생성기가 실패했다", self.refused("--layout", "team"))
+        self.assertEqual(self.folders(), before)
+        self.assertEqual(git(self.root, "status", "--porcelain", "--ignored"), "")
+
+    def killed_generator(self, *before_kill: str) -> str:
+        """생성기가 파일을 다 쓴 뒤 되돌리지 못하고 죽는다 — 공통 문서가 생긴 다음 처음 부르는 git 이 셸 줄 before_kill 을 돌고 그 프로세스를
+        죽인다. 값은 `make` 의 출력."""
+        fake = self.root.parent / "bin/git"
+        fake.parent.mkdir()
+        fake.write_text("#!/bin/sh\nif [ -e '%s' ] && ps -o command= -p $PPID | grep -q 'roadmap_write.py create'; then\n%s"
+                        "  kill -9 $PPID; exit 1\nfi\nexec '%s' \"$@\"\n"
+                        % (self.root / ROADMAPS / "HANDBOOK.md", "".join("  %s\n" % line for line in before_kill), shutil.which("git")),
+                        encoding="utf-8")
+        fake.chmod(0o755)
+        with mock.patch.dict(ENV, PATH="%s%s%s" % (fake.parent, os.pathsep, os.environ["PATH"])):
+            rc, out = self.make(*self.SAY, "--layout", "team")
+        self.assertIn("생성기가 실패했다(rc -9)", out)
+        self.assertNotEqual(rc, 0)
+        return out
+
+    def test_a_killed_generator_leaves_nothing(self):
+        before = self.folders()
+        self.killed_generator()
+        self.assertEqual(self.folders(), before)
+
+    # 생성기(create)가 os 의 함수 하나를 부르는 자리에서 일을 낸다. HURT 는 `<함수> <몇 번째> <일>`
+    HURTS = """import os, signal, sys
+name, at, how = os.environ["HURT"].split()
+real, seen = getattr(os, name), []
+
+class Hurt:   # 함수가 아니라 객체다 — pathlib 이 클래스 속성으로 들고 있어도 메서드로 묶이지 않는다
+    def __call__(self, *args, **kw):
+        if os.path.basename(sys.argv[0]) != "roadmap_write.py" or sys.argv[1] != "create":
+            return real(*args, **kw)
+        seen.append(args)
+        if len(seen) != int(at):
+            return real(*args, **kw)
+        if how == "taken":          # 다른 세션이 바로 앞에서 같은 이름으로 만들었다
+            real(*args, **kw)
+            return real(*args, **kw)
+        if how == "after":
+            real(*args, **kw)
+        if how == "cut":            # 기록의 마지막 줄을 쓰다 말았다
+            journal = sys.argv[sys.argv.index("--journal") + 1]
+            os.truncate(journal, len(open(journal, "rb").read().rstrip()) - 3)
+        os.kill(os.getpid(), signal.SIGKILL)
+
+setattr(os, name, Hurt())
+"""
+
+    def hurt(self, name: str, at: int, how: str) -> tuple:
+        """`make` 가 부른 create 가 os.<name> 을 at 번째로 부를 때 일을 낸다. (종료 코드, 출력)."""
+        lib = self.root.parent / "lib"
+        lib.mkdir(exist_ok=True)
+        (lib / "sitecustomize.py").write_text(self.HURTS, encoding="utf-8")
+        with mock.patch.dict(ENV, PYTHONPATH=str(lib), HURT="%s %d %s" % (name, at, how)):
+            return self.make(*self.SAY, "--layout", "team")
+
+    def undone(self, before, name: str, at: int, how: str) -> bool:
+        """그 자리에서 죽은 생성기가 남긴 것이 없다. 부르는 횟수가 모자라 죽지 않았으면 거짓."""
+        rc, out = self.hurt(name, at, how)
+        if rc == 0:
+            return False
+        left = (self.folders(), git(self.root, "status", "--porcelain", "--ignored"))
+        shutil.rmtree(str(self.root / ROADMAPS), ignore_errors=True)   # 남은 것이 다음 자리의 결과를 흐리지 않게
+        self.assertEqual((rc, "생성기가 실패했다(rc -9)" in out), (1, True), out + self.err)
+        self.assertEqual(left, before)
+        return True
+
+    def test_a_generator_killed_while_writing_leaves_nothing(self):   # 임시 파일 · 폴더를 만든 바로 뒤에 죽어도 기록에 있다
+        before = (self.folders(), git(self.root, "status", "--porcelain", "--ignored"))
+        for name, spots in (("fsync", (1, 2, 5, 8)), ("mkdir", (1, 2, 3)), ("replace", (1, 4))):
+            for at in spots:
+                for how in ("before", "after"):
+                    with self.subTest(name=name, at=at, how=how):
+                        self.assertTrue(self.undone(before, name, at, how))
+
+    def test_a_cut_journal_line_keeps_the_reason(self):
+        before = (self.folders(), git(self.root, "status", "--porcelain", "--ignored"))
+        for name in ("mkdir", "replace"):
+            with self.subTest(name=name):
+                self.assertTrue(self.undone(before, name, 2, "cut"))
+
+    def test_undo_keeps_a_folder_someone_else_made_first(self):   # 적고 만들다가 이름이 겹쳤다 — 그 폴더는 남의 것이다
+        before = self.folders()
+        rc, out = self.hurt("mkdir", 1, "taken")
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("생성기가 실패했다(rc 1)", out)
+        left = [f for f in self.folders() if f not in before]
+        jobs = str((self.team / "jobs").relative_to(self.root))   # create 가 처음 만드는 폴더
+        self.assertEqual(left, [ROADMAPS.rstrip("/"), os.path.dirname(jobs), jobs])
+
+    def test_undo_keeps_files_someone_else_made_meanwhile(self):   # 되돌리는 것은 생성기가 만든 것뿐이다
+        before = F.digest(self.root / "docs")
+        notes, kept = self.team / "notes.md", self.root / ROADMAPS / "leader/memo.md"
+        out = self.killed_generator("echo mine > '%s'" % notes, "echo mine > '%s'" % kept)
+        self.assertEqual([p.read_text(encoding="utf-8") for p in (notes, kept)], ["mine\n"] * 2)
+        self.assertIn("%s 폴더를 지우지 못했다" % notes.parent.resolve(), out)   # 남의 파일이 든 폴더는 남고, 남았다고 말한다
+        for path in (notes, kept):
+            path.unlink()
+        self.assertEqual(F.digest(self.root / "docs"), before)
+
+    def test_make_team_failure_keeps_what_was_there(self):
+        # 앞서 만든 원자료 사본에는 이번 brief 의 말이 덧붙었다가, 생성이 실패하면 원래 바이트로 돌아온다
+        git(self.root, "remote", "remove", "origin")
+        roadmaps = self.root / ROADMAPS
+        for path, text in ((roadmaps / "leader/CLAUDE.md", "우리 리더 글\n"), (self.team / "메모.md", "남의 글\n")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        (self.team / "jobs").mkdir()   # 부르기 전부터 있던 빈 폴더
+        made = subprocess.run([sys.executable, str(F.SCRIPTS / "roadmap_write.py"), "original", "--brief", str(self.brief),
+                               "--out", str(self.team)], cwd=str(self.root), env=ENV, capture_output=True, encoding="utf-8")
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        self.brief.write_bytes(BRIEF_BYTES.replace(b"## 7. ", "  > 뒤에 더한 말\n\n## 7. ".encode("utf-8")))
+        git(self.root, "commit", "-q", "-m", "brief 고침", "--", str(self.brief))
+        before = self.folders()
+        self.assertIn("생성기가 실패했다", self.refused("--layout", "team"))
+        self.assertEqual(self.folders(), before)
+
+    def test_make_team_refuses_an_uncommitted_brief(self):
+        self.brief.write_bytes(BRIEF_BYTES + b"\n")
+        before = self.folders()
+        self.assertIn("커밋되지 않은 변경이 있다", self.refused("--layout", "team"))
+        self.assertEqual(self.folders(), before)
+
+
 class Usable(unittest.TestCase):
     """리더로 갈 수 있는 레포인가 — git 만 있는 PATH 에 가짜 gh 를 더하거나 뺀다. gh 의 로그인 목록은 임시 설정 폴더의
     hosts.yml 이고, SSH 별칭을 푸는 ssh 도 가짜다. 진짜 gh · ssh · 네트워크는 부르지 않는다."""

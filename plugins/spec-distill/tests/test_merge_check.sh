@@ -81,6 +81,7 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   resfile jobs/J1/results/implement-3.md "본 실패:" "글뿐"
   resfile jobs/J1/results/implement-4.md "본 실패:" "본 실패: tests/test_x.py::test_gone"
   put jobs/J1/results/broken.md "머리가 없는 글"
+  ln -s implement-1.md "$W/jobs/J1/results/linked.md"; ln -s nowhere.md "$W/jobs/J1/results/dangling.md"; ln -s /nonexistent-devbrew/x "$W/jobs/J1/results/away.md"
   branch_with feature/sn
   plain="$(mc --branch feature/sn)"; plain_rc=$?
   assert_eq "$plain_rc $(core "$plain" | wc -l | tr -d ' ')" "1 4" "본 실패: 바탕 — 결과 파일 없이 rc 1 · 실패 줄 셋과 판정 줄"
@@ -100,6 +101,12 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   assert_eq "$(core "$out")" "$(core "$plain")" "본 실패: 이름이 없는 줄이 있어도 실패 줄과 판정 줄은 같다"
   out="$(mc --branch feature/sn --result jobs/J1/results/implement-4.md)"; rc=$?
   assert_eq "$rc $(printf '%s\n' "$out" | grep -F -x -e "$SEEN_LINE" -e "$NAMELESS")" "$plain_rc $(printf '%s\n' "$SEEN_LINE" "$NAMELESS")" "본 실패: 이름이 없는 줄과 나오지 않은 이름이 함께면 둘 다 알린다"
+  out="$(mc --branch feature/sn --result jobs/J1/results/linked.md)"; rc=$?
+  assert_eq "$rc $(printf '%s\n' "$out" | grep -c -F -x -- "$SEEN_LINE")" "$plain_rc 0" "본 실패: 결과 파일이 커밋된 링크면 가리키는 파일을 읽지 않는다"
+  for pair in "linked.md|심볼릭 링크라서 읽지 않았다" "dangling.md|가리키는 파일이 없는 링크" "away.md|심볼릭 링크라서 읽지 않았다"; do
+    out="$(mc --branch feature/sn --result "jobs/J1/results/${pair%%|*}")"; rc=$?
+    assert_eq "$rc $(printf '%s\n' "$out" | grep '견주지 못했다: ' | grep -c -F -- "${pair#*|}")" "$plain_rc 1" "본 실패: 읽지 못하는 링크의 까닭을 말한다(${pair%%|*})"
+  done
   for bad in jobs/J1/results/none.md jobs/J1/results/broken.md; do
     out="$(mc --branch feature/sn --result "$bad")"; rc=$?
     assert_eq "$rc" "$plain_rc" "본 실패: 읽지 못해도 종료 코드는 같다(${bad})"

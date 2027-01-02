@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from branch_tip import ancestor_answer
 from control_plane import clean
+from job_results import NOT_A_FILE
 from roadmap_model import DEFAULT_REF, RECEIVED
 from roadmap_status import first_added, parse_fp_events
 from team_layout import LAYOUT_TEAM
@@ -155,7 +156,7 @@ def _rulings_tail(b: dict, team: bool) -> list:
     return ["#### " + RULINGS_HEAD, ""] + lines + [""]
 
 
-def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False) -> list:
+def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False, git=None) -> list:
     eid = b.get("id")
     done = b.get("stage") in RECEIVED
     label = (b["stage"] + (" · " + UNVERIFIED if unverified else "")) if done else "열림"
@@ -173,6 +174,8 @@ def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False)
         if unknown:
             lines += [unknown, ""]
         rc, text, err = git_fn("show", "%s:%s" % (tree, path))
+        if team and git is not None and git.blob(tree, path) is None:   # git show 는 링크면 경로 글을, 폴더면 목록을 낸다
+            rc, err = 1, git.why(tree, path) or err or NOT_A_FILE % path
         if rc:
             why = "읽지 못함 — %s" % (_one(err)[-160:] or "git show rc %d" % rc)
             warns.append("%s %s %s" % (eid, path, why))
@@ -188,8 +191,9 @@ def uncountable(why) -> tuple:
     return line + "\n", [line]
 
 
-def build(report: dict, epic: str, tip: str, git_fn) -> tuple:
-    """(intents.md 글, 경고 줄들). git_fn(*args) -> (rc, stdout, stderr) 는 레포에 묶이고 LC_ALL=C 로 도는 git."""
+def build(report: dict, epic: str, tip: str, git_fn, git=None) -> tuple:
+    """(intents.md 글, 경고 줄들). git_fn(*args) -> (rc, stdout, stderr) 는 레포에 묶이고 LC_ALL=C 로 도는 git, git 은
+    새 형식의 문서를 읽는 `roadmap_status.Git.without_links` 다."""
     warns = []
     base, first, warn = _base(report, epic, tip, git_fn)
     if warn:
@@ -203,7 +207,7 @@ def build(report: dict, epic: str, tip: str, git_fn) -> tuple:
             continue
         unverified = verdict is None and b.get("stage") in RECEIVED
         n_unverified += unverified
-        body += _section(b, git_fn, warns, unverified, report.get("layout") == LAYOUT_TEAM)
+        body += _section(b, git_fn, warns, unverified, report.get("layout") == LAYOUT_TEAM, git)
     if not body:
         return "%s\n%s\n" % (first, NONE_LINE), warns
     head = [first]
