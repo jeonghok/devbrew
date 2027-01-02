@@ -89,6 +89,7 @@ QG_VERDICT_<8 hex>
 <!-- scope-empty-verdict:end -->
 
 A non-zero rc is not a verdict — report and stop.
+다만 stderr 에 `run_verdict.sh: … — 사용: …` 줄이 있거나 그 글이 판정 펜스를 다시 돌리라고 하면, 인자나 자리를 고쳐 다시 부른다. 자리에는 이번 실행의 펜스가 출력한 결과 줄만 넣는다 — 찾지 못하면 멈춘다.
 
 **codex 창 닫기.** `start` 를 불렀으면(`$RD/codex/prompt.md` 가 있으면) 이 펜스를 돈다. 여기, 기록 앞이다 —
 늦게 받은 답까지 기록에 적는다. 도중에 멈춘 실행의 창은 본문의 `## 멈출 때의 정리` 가 닫는다. Bash 제한 시간은 600초다. 판결은 `codex-review.md` 대로 읽는다:
