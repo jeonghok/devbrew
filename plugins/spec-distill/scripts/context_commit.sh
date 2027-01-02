@@ -4,7 +4,7 @@
 # 그 앞에서 상태 파일 머리에 `finished: yes` 를 적는다 — 커밋하지 못해도 남고, 적지 못했으면 커밋하지 않는다.
 # 결과는 `[spec-distill]` 줄이 말하고, 커밋하지 않았을 때도 종료 코드는 0 이다. 그 줄의 앞부분은 finishing-close.md 의 갈래가 글자로 읽는다.
 set -u
-# bash 3.2 는 EUC-KR 로캘에서 한글이 든 줄을 읽지 못한다. 이 셸만 C 로 읽고, 부르는 명령에는 받은 로캘을 그대로 넘긴다.
+# bash 3.2 는 EUC-KR 로캘에서 한글이 든 줄을 읽지 못할 때가 있다(글자 배열에 달렸다). 이 셸만 C 로 읽고, 부르는 명령에는 받은 로캘을 그대로 넘긴다.
 lc="${LC_ALL:-}"; export -n LC_ALL; LC_ALL=C
 [ -z "$lc" ] || export LANG="$lc" LC_COLLATE="$lc" LC_CTYPE="$lc" LC_MESSAGES="$lc" LC_MONETARY="$lc" LC_NUMERIC="$lc" LC_TIME="$lc"
 SD="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"

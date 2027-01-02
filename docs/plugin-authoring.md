@@ -77,7 +77,7 @@ spec-distill 과 quality-gates 의 압축 알림 훅(`hooks/session-progress-not
 
 | 플러그인 | 종류 | 찾는 자리 | 이 세션의 것 | 끝나지 않음 | 알리는 경로 |
 |---|---|---|---|---|---|
-| spec-distill | 컨텍스트 쌓기 | 훅 입력 `cwd` 가 속한 작업 트리의 의도 폴더(새 · 옛) | 머리의 `session_id` 가 같다 | 머리의 `finished` 가 `no` 다. 칸이 없으면 짝 brief 파일이 없다 | 상태 파일 |
+| spec-distill | 컨텍스트 쌓기 | 훅 입력 `cwd` 가 속한 작업 트리의 의도 폴더(새 · 옛) | 머리의 `session_id` 가 같다 | 머리의 `finished` 가 `no` 다. 칸이 없거나 값을 yes · no 하나로 읽을 수 없으면 짝 brief 파일이 없다 | 상태 파일 |
 | spec-distill | 문서 리뷰 | 상태 루트의 `.docreview/*/` | `reviewing-by` 에 적힌 번호가 같다 | 그 표지가 남아 있다 | 원장 `docreview-state.md` |
 | spec-distill | 로드맵 지휘 | 상태 루트의 `conductor/*/` | `conducting-by` 에 적힌 번호가 같다 | 그 표지가 남아 있다 | 기계 상태 파일 `machine.md` |
 | quality-gates | qg | `cwd` 가 속한 작업 트리의 `.claude/quality-gates/<세션>/` | 폴더 이름과 `result.md` 머리의 `session_id` 가 같다 | `result.md` 에 `## 판정` 줄이 없다. 문서 비평 폴더 `artifact-critique/` 가 있으면 qg 만 쓰는 파일(`review-tree.txt` · `intent.md` · `run-tmp.txt` · `review-i<번호>.…`)도 하나는 있어야 한다. 비평도 `result.md` 뼈대를 만들기 때문이다 | `result.md` |

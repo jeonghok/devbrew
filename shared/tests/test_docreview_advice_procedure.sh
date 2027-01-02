@@ -3,7 +3,7 @@
 #
 # 설계 2026-09-27-review-stopping-criterion AC11 — 절차서와 진입 자리의 문면이 참고(advisory) 목록의 한 번 표시 ·
 # 박제 절차를 싣고, 그 문면이 부르는 `advice` 서브커맨드의 플래그가 실재한다(`advice --help` 로 도출 — 손 목록 없음).
-# 자리별 필수 플래그: 절차서(계약) · spec-review = render · sink · log-file / brief_advice.sh(finishing 의 brief Step B 가 부른다) = render ·
+# 자리별 필수 플래그: 절차서(계약) · spec-review = render · sink · log-file / brief_advice.sh(finishing-review.md 의 Step B 가 부른다) = render ·
 # log-file. reviewing-brief 는 부르지 않는다(brief 의 한 번 표시는 Step B 한 곳).
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
@@ -41,7 +41,7 @@ check_site shared/docreview/references/reviewing-document.md --render --sink --l
 check_site plugins/spec-distill/skills/spec-review/SKILL.md --render --sink --log-file
 check_site plugins/spec-distill/scripts/brief_advice.sh --render --log-file
 RB="$(cat "$REPO_ROOT/plugins/spec-distill/skills/reviewing-brief/SKILL.md")"
-assert_not_grep "$RB" "$CALL_RE" "reviewing-brief: advice 를 부르지 않는다 — brief 의 한 번 표시는 호출자 Step B 한 곳"
+assert_not_grep "$RB" "$CALL_RE|brief_advice\.sh\"? (list|all)( |\$)" "reviewing-brief: advice 를 부르지 않는다 — brief 의 한 번 표시는 호출자 Step B 한 곳"
 assert_contains "$RB" "참고(advisory) 목록은 이 skill 이 보이지 않는다" "reviewing-brief: 참고 목록은 Step B 가 보인다고 말한다"
 RS="$(cat "$REPO_ROOT/plugins/spec-distill/skills/spec-review/SKILL.md")"
 assert_contains "$RS" "1단계가 있었으면 그것이 진행 쪽으로 닫힌 뒤" "spec-review: 표시 시점이 1단계가 진행 쪽으로 닫힌 뒤 · 2단계 앞이다"

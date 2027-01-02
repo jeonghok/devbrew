@@ -9,7 +9,7 @@ set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 CI="$REPO_ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
-# Task 32(무게 감축): Step A.5 · Step B 전문이 references/finishing.md 로 분리됐다. 이 스위트의
+# Task 32(무게 감축): Step A.5 · Step B 전문은 references/ 아래 마무리 글로 분리돼 있다. 이 스위트의
 # 윈도우 앵커(`### Step A.5` · `#### B-2`)와 전-파일 검사는 **어느 파일에 그 섹션이 있는지**를
 # 알면 안 된다 — 알면 다음 분할 때 또 깨진다. 그래서 스킬 표면을 도출해 하나의 스트림으로 다룬다.
 # (부재 검사에서 특히 중요하다: 코퍼스가 줄어도 부재 락은 RED 가 아니라 **조용히 약해진다**.)

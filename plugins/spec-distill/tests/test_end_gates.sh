@@ -156,7 +156,7 @@ for lit in 'superpowers 의 cheapest · fast, cheap model 은 표준, standard �
   assert_not_contains "$BL" "$lit" "모델 등급: brief 줄은 지시 파일을 가리킬 뿐 문장 ${n_mt} 을 글자로 싣지 않는다(양성 짝: 위 단언)"
 done
 assert_eq "$n_mt" "5" "모델 등급(양성 대조): 문장 다섯을 대조했다"
-# 설계 3 — 끝내기 커밋 문단(finishing.md) · 템플릿은 확정이 일어나는 자리를 선택지 이름으로 적는다(번호 ①/② 없음)
+# 설계 3 — 끝내기 커밋 문단(finishing-close.md) · 템플릿은 확정이 일어나는 자리를 선택지 이름으로 적는다(번호 ①/② 없음)
 SF="$SD/skills/context-build/references/state-file.md"
 assert_contains "$(flat "$SF")" '언제 커밋하고 무엇이 함께 드는지는 그 절의 「끝내기 커밋」 이 정한다' "설계 3: 상태 파일 reference 의 끝낼 때가 끝내기 커밋 문단을 가리킨다"
 assert_contains "$(flat "$FIN_C")" '**끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과' "설계 3: 끝내기 커밋 문단이 이어 가는 갈래의 커밋 때를 선택지 이름으로 적는다"

@@ -43,7 +43,7 @@ emit_only=0
 
 # ── 채택자 도출 ─────────────────────────────────────────────────────────────
 # "정본을 가리키는 포인터가 그 skill 표면 어딘가에 있는가." spec-review 은 SKILL.md 에서,
-# context-build 는 references/finishing.md 에서 가리킨다 — 그래서 둘 다 본다.
+# context-build 는 references/finishing-review.md · finishing-close.md 에서 가리킨다 — 그래서 둘 다 본다.
 #
 # 도출 로직 자체는 `shared/tests/adopter_derivation.sh` 정본으로 옮겼다 —
 # `test_compression_adopters.sh` 가 같은 골격을 두 번째로 쓰게 되면서 인라인 버전이 그
@@ -314,7 +314,7 @@ EOF_ROWS
     while IFS= read -r lab; do
       [ -n "$lab" ] || continue
       [ "$lab" = "다음 단계로" ] && continue
-      [ "$lab" = "…" ] && continue   # 「확정하고 이어서 …」 는 이름들을 줄여 부르는 자리표다(finishing.md 전이 문장) — 다음 단계를 가리키지 않는다
+      [ "$lab" = "…" ] && continue   # 「확정하고 이어서 …」 는 이름들을 줄여 부르는 자리표다(finishing-review.md 전이 문장) — 다음 단계를 가리키지 않는다
       lab_owners="${lab_owners}${o}
 "
       hit=""
