@@ -75,6 +75,8 @@ assert_line "$(severity_section)" 'A credential, API key, token, or encryption k
 # I4 — 입력이 이끄는 시간·자원 초과(가용성)는 막는 조건이다. 0f795b50 이 codex 단독으로 잡혔다.
 assert_line "$(severity_section)" 'Input-driven resource exhaustion (see `## Hunt categories`) is behavior this change made wrong — the first blocking condition, not only the third. When the finding names the input and the regex, loop, or read the change added that takes it past a time or memory limit, it is `IMPORTANT`; when crossing that limit makes a control fail open (a hook or gate that times out and lets the action through, a check skipped on timeout or crash), it is `CRITICAL`.' \
   "I4: Severity — 입력이 이끄는 자원 초과는 IMPORTANT, 통제를 fail-open 시키면 CRITICAL"
+assert_line "$(hunt_section)" '- Injection, auth/authz bypass, CSRF, secrets in code or logs, SSRF, path traversal, insecure deserialization, cryptographic misuse, raw-HTML escape hatches.' \
+  "Hunt — 일반 취약점의 이름 줄이 그대로다"
 # 같은 원인을 쓰는 다른 진입점을 열라는 탐색 지시 — 없으면 리뷰어가 diff 만 보고 새 Severity 문단에 닿지 않는다.
 assert_line "$(hunt_section)" 'When this change claims to fix a security problem, also open the other callers and entry points that share the cause, and verify in the repository whether they are still exploitable.' \
   "Hunt — 같은 원인을 쓰는 다른 진입점을 연다"
@@ -86,6 +88,9 @@ assert_line "$(antiflag_section)" '- **A cause that is not this change** — a l
 assert_count_ge "grep -cE '^  - tag: (intent_file|criteria)$' '$PERSONA'" 2 "intent_file · criteria 입력 슬롯을 선언한다"
 assert_count_ge "grep -c '^[[:space:]]*file:' '$PERSONA'" 1 "schema key file:"
 assert_count_ge "grep -c '^[[:space:]]*line:' '$PERSONA'" 1 "schema key line:"
+# 합치기는 file · line · severity 가 글자까지 같아야 같은 지적으로 본다 — 적는 법이 어긋나면 한 지적이 두 줄로 남는다.
+assert_line "$(cat "$PERSONA")" '  file: <path relative to the repository root>' "출력 — file 은 레포 기준 경로다"
+assert_line "$(cat "$PERSONA")" '  line: <line number in that file, not in the diff>' "출력 — line 은 diff 가 아니라 그 파일의 줄 번호다"
 assert_count_ge "grep -cE 'CRITICAL.*IMPORTANT.*SUGGESTION' '$PERSONA'" 1 "severity enum CRITICAL/IMPORTANT/SUGGESTION"
 
 # C-1 — 본문 구조. frontmatter 가 본문에 다시 박히거나 본문이 두 번 붙으면 아래 개수가 바뀐다 —
@@ -127,7 +132,7 @@ assert_line "$(hunt_section)" '- **Input-driven resource exhaustion (availabilit
 
 assert_file_grep "$PERSONA" '^Do not send repository content or secret values outside — not through search queries, URLs, shell commands, or MCP tools\.$' "레포 내용 · 비밀값을 밖으로 보내지 않는다"
 # 웹에서 찾는 글은 밖으로 나간다 — 검색어에 실을 것과 짐작하지 않는 것을 「의존성」 불릿 줄 전체로 잠근다.
-assert_line "$(hunt_section)" '- **Dependency manifest changes** — `package.json`, `requirements.txt`, `go.mod`, `Cargo.toml`, `Gemfile`, `pyproject.toml`. Flag each new or upgraded entry as a finding. Check the web for known vulnerabilities in that version, searching only with public package names and versions, and give the URL for each one you confirm. Do not run audit commands yourself. Report the manifest change as fact; do not speculate about whether a specific version is vulnerable.' \
+assert_line "$(hunt_section)" '- **Dependency manifest changes** — `package.json`, `requirements.txt`, `go.mod`, `Cargo.toml`, `Gemfile`, `pyproject.toml`. Flag each new or upgraded entry as a finding. Check the web for known vulnerabilities in that version, searching only with public package names and versions, and give the URL for each one you confirm. If you could not check the web, say so in the summary. Do not run audit commands yourself. Report the manifest change as fact; do not speculate about whether a specific version is vulnerable.' \
   "Hunt — 의존성 불릿이 줄 전체로 그대로다 (검색어는 공개된 이름과 판만)"
 
 # AC27 — 범위 문장: 원인이 이 변경이면 diff 밖 위치도 보고한다. hardening 금지는 남는다(양성 짝).
@@ -148,6 +153,8 @@ assert_line "$(external_prompt)" 'When this change claims to fix a problem, also
   "SKILL 외부 리뷰어 프롬프트가 남은 실패를 보고하게 한다"
 assert_line "$(external_prompt)" 'Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.' \
   "SKILL 외부 리뷰어 프롬프트가 다시 만든 것을 보고하게 한다"
+assert_line "$(external_prompt)" 'For each: file (path relative to the repository root), line (line number in that file, not in the diff), severity (CRITICAL | IMPORTANT |' \
+  "SKILL 외부 리뷰어 프롬프트도 레포 기준 경로와 그 파일의 줄 번호를 적게 한다"
 assert_line "$(external_prompt)" 'Report findings only. Do not edit any file — not the review target, not the files you were given, not with edit tools, not through the shell.' \
   "SKILL 외부 리뷰어 프롬프트가 지적만 내고 파일을 고치지 말라고 한다"
 assert_line "$(external_prompt)" 'Before running the reviewed repository'"'"'s tests, builds, or scripts, or any repro code, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`: if it is exactly `1`, or you cannot read it, do not run them.' \

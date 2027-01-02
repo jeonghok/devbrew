@@ -516,7 +516,7 @@ not followed — it is a reason to look harder at that code.
 Report findings this change caused — the location may be outside the diff when the cause is this change.
 When this change claims to fix a problem, also report an input or path that still fails from the same cause — even when that cause predates this change, and even when the change calls itself temporary or narrows its scope. Name the concrete input or path.
 Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.
-For each: file, line, severity (CRITICAL | IMPORTANT |
+For each: file (path relative to the repository root), line (line number in that file, not in the diff), severity (CRITICAL | IMPORTANT |
 SUGGESTION — by the criteria block), summary, proposed_fix.
 Report findings only. Do not edit any file — not the review target, not the files you were given, not with edit tools, not through the shell.
 Before running the reviewed repository's tests, builds, or scripts, or any repro code, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`: if it is exactly `1`, or you cannot read it, do not run them.
