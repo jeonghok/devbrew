@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [Unreleased]
+## [19.23.5] — 2027-01-02
 
 ### Changed
 - 함께 싣는 공유 스크립트 `roadmap_model.py` · `team_layout.py` 가 바뀌었다(spec-distill 이 쓰는 미룸 답 읽기 · 읽지 못한 까닭 · 하신 말 파일과 공통 문서의 이름). 이 플러그인의 skill 은 바뀐 함수를 부르지 않으므로 `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 그대로다.
