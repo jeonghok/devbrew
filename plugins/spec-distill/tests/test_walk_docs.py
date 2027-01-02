@@ -40,6 +40,8 @@ MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standar
               "올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.")
 # 리더 모델(설계 2026-12-23-leader-model-cap AC6) — 옛 두 틀의 첫 줄 뒤에 끼운 줄과, 구현 틀의 보고 목록에 더한 구절
 LEADER_LINE = "리더 모델: <리더 모델> — 네가 다시 보내는 글에도 이 줄을 그대로 싣는다."
+CLOUD_LINE = ("skill 목록에 cloud-build:cloud-build 가 있으면, 전체든 일부든 테스트를 맥에서 돌릴지 클라우드에 맡길지는 그 skill 첫머리의 기준으로 정하고, 클라우드 결과는 그 skill 의 「개발 중이면」 대로 맥에서 이어 본다. 전체 스위트의 잠금은 맥에서 돌릴 때만 쓴다."
+              " 네가 띄우는 과제 구현 agent 에게 보내는 글에도 이 줄을 싣는다.")
 SCOPE_LINE = "<사용자가 따로 정한 말이 있을 때만> 사용자가 정한 말(계획보다 앞선다): 「<글자 그대로>」"
 FIX_LINE = ("버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. "
             "근본 해결이 승인된 요청의 범위를 넘으면 고치지 않고 멈춰, 원인과 근본 해결안을 요약에 적어 돌려보낸다. "
@@ -82,7 +84,7 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
 
     def test_team_template_lines_keep_their_places(self):   # a12.9a
         heads = ('python3 "<SD>"/scripts/start_bundle.py ', "위 명령을 첫 걸음으로", "작업 방식: ", "자리: ", "리더 모델: ", "미리 받은 답: ", "설계의 글자 · 수용 기준",
-                 "계획 걸음이면: ", "구현 걸음이면: ", "등급 모듈이 낸 ", "과제 경계마다 ", "네 맥락은 ", "superpowers 의 ", "금지: ")
+                 "계획 걸음이면: ", "구현 걸음이면: ", "등급 모듈이 낸 ", "과제 경계마다 ", CLOUD_LINE, "네 맥락은 ", "superpowers 의 ", "금지: ")
         lines = fence_under(self.TEXT, "### team 형식 — 계획 · 구현 담당자").splitlines()
         self.assertEqual([next((h for h in heads if l.startswith(h)), l) for l in lines], list(heads))
 
@@ -127,6 +129,7 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
                 if heading == "### 구현 agent":   # 사용자가 정한 말 칸과 근본 해결 줄을 과제 경계 줄 바로 앞에 끼운다
                     self.assertEqual(want.count("\n과제 경계마다 "), 1, heading)
                     want = want.replace("\n과제 경계마다 ", "\n" + SCOPE_LINE + "\n" + FIX_LINE + "\n과제 경계마다 ", 1)
+                    want = re.sub(r"(\n과제 경계마다 [^\n]*)", lambda m: m[1] + "\n" + CLOUD_LINE, want)   # 그 줄 바로 뒤에 테스트를 어디서 돌릴지의 줄 하나
             # 기준 커밋의 글은 「리더」 로 바꾸기 전의 낱말로 쓰였다 — 기준 글에만 같은 치환을 얹는다(지금 글에 옛 낱말이 돌아오면 붉다)
             want = re.sub(r"지휘(?:자|(?= 세션))", "리더", want)
             now = fence_under(self.TEXT, heading)
