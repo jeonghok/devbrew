@@ -453,7 +453,8 @@ def _pending(place: Place, heard: _Heard, notices: list) -> None:
     tip, why = CB.seen_tip(top, place.name)
     if tip is None:
         if why:
-            heard.unread.append((ON_BRANCH, M.stamp(why, why.encode("utf-8"))))   # 까닭에 갈라진 두 끝이 적혀 있다
+            heard.unread.append((ON_BRANCH, branch_tip.Reason(*(M.stamp(w, why.encode("utf-8"))   # 까닭에 갈라진 두 끝이 적혀 있다
+                                                                for w in (why, branch_tip.cause(why))))))
             heard.closed.append(ON_BRANCH)
         return
     data, why = _read_tree(top, tip, "%s/%s" % (place.folder, CB.PENDING_FILE))
@@ -462,7 +463,7 @@ def _pending(place: Place, heard: _Heard, notices: list) -> None:
         try:
             rows, unconfirmed, _bad = LS.pending_rows(top, roadmap)
         except CB.BranchError as exc:
-            why = M.stamp(str(exc), data)
+            why = branch_tip.Reason(M.stamp(str(exc), data), M.stamp(branch_tip.cause(exc.args[0]), data))
             heard.closed.append(ON_BRANCH)
         else:
             heard.pending(ON_BRANCH, rows, notices)
@@ -1089,15 +1090,15 @@ def _to_branch(place: Place, row: dict, session: str) -> tuple:
         except Exception as exc:
             if not _on_branch(place, row, LOCAL):
                 raise L.Fail(3, _reason(exc, "상태 브랜치에 쓰지 못했다 — "))
-            notes.append(str(exc))
+            notes.append(_reason(exc))
     reach = "원격에도 있다" if pushed or _on_branch(place, row, REMOTE) else CB.NOT_PUSHED + " — 이 컴퓨터에만 있다"
     return added, ["남은 자리: %s — %s" % (ON_BRANCH, CB.branch_of(place.name)), reach] + notes
 
 
 def _reason(exc: Exception, head: str = "") -> branch_tip.Reason:
     """실패의 글 앞에 `head` 를 붙인다 — `branch_tip.cause` 로 다시 부르라는 말을 뗄 수 있다."""
-    why = exc.why if isinstance(exc, L.LedgerBusy) else branch_tip.cause(exc.args[0]) if exc.args else ""
-    return branch_tip.Reason(head + str(exc), head + str(why))
+    why = L._why(L.Fail(exc.rc, exc.args[0]) if isinstance(exc, CB.BranchError) else exc)
+    return branch_tip.Reason(head + str(exc), head + why)
 
 
 def _seat(place: Place, a, session: str) -> Optional[CB.Adopted]:
@@ -1350,6 +1351,11 @@ def _need_open(heard: _Heard, what: str) -> None:
         raise L.Fail(3, "%s — 쌓인 기록을 읽지 못했다%s" % (what, "".join("\n- %s — %s" % u for u in _shown(heard.unread))))
 
 
+def _blind(now: _Heard) -> List[str]:
+    """쌓인 기록을 다시 읽지 못한 까닭 — 다시 돌리라는 말은 뺀다. 먼저 무엇이 남았는지 봐야 한다."""
+    return ["쌓인 기록을 다시 읽지 못했다: %s — %s" % u for u in _shown([(p, branch_tip.cause(why)) for p, why in now.unread])]
+
+
 def _unpend(place: Place, session: str, digests: set) -> tuple:
     """그 에픽의 이 말들을 이 컴퓨터와 상태 브랜치의 쌓인 기록에서 뺀다 → ({남은 해시: 남은 자리}, 알릴 것, 무엇이 남았는지 아는가).
     뺐는지는 다시 읽어 본다. 읽지 못하면 말마다 뺐는지 모르고, 알릴 것에서 다시 부르라는 말을 뗀다 — 먼저 무엇이 남았는지 봐야 한다.
@@ -1383,7 +1389,7 @@ def _unpend(place: Place, session: str, digests: set) -> tuple:
     now = _pended(place)
     left = now.homes.get(place.epic, {})
     if now.closed:
-        return dict.fromkeys(digests, UNSEEN), [branch_tip.cause(n) for n in notes], False
+        return dict.fromkeys(digests, UNSEEN), [branch_tip.cause(n) for n in notes] + _blind(now), False
     return {d: " · ".join(left[d].values()) for d in digests if d in left}, notes, True
 
 
@@ -1575,7 +1581,7 @@ def c_move(a) -> int:
             except Exception as exc:
                 failed[d] = _reason(exc, "새 줄을 쌓지 못했다: ")
             else:
-                did[d].append("새 줄이 쌓여 있다(%s)" % " · ".join(reach))
+                did[d].append(branch_tip.Reason(*("새 줄이 쌓여 있다(%s)" % " · ".join(r) for r in (reach, map(branch_tip.cause, reach)))))
     now, ready = _pended(place), {d for d in plan if d in rows and d not in failed}
     for d in list(ready):
         if now.closed or d not in now.homes.get(plan[d], {}):
@@ -1586,6 +1592,8 @@ def c_move(a) -> int:
     failed.update((d, ("옛 줄을 빼지 못했다: " if sure else "옛 줄: ") + where_left) for d, where_left in left.items())
     if now.closed or not sure:   # 무엇이 남았는지 모른다 — 다시 부르라고 하지 않는다
         failed, again = {d: branch_tip.cause(why) for d, why in failed.items()}, ""
+        did = {d: [branch_tip.cause(note) for note in done] for d, done in did.items()}
+        notes += _blind(now) if now.closed else []
     else:
         again = " — 까닭을 없앤 뒤 같은 명령을 다시 부른다"
     for d in ready - set(left):

@@ -1103,10 +1103,12 @@ def main(argv=None) -> int:
     r.add_argument("--result", help="구현 결과 파일(레포 상대경로) — --branch 의 끝 커밋에서 읽어 담당자가 본 실패를 알림에만 쓴다")
     a = ap.parse_args(argv)
     try:
-        top = a.root or git(os.getcwd(), "rev-parse", "--show-toplevel")[1]
+        top = a.root
         if not top:
-            print("[spec-distill] 스위트 대조 — git 레포 안이 아니다")
-            return 3
+            rc, top, err = git(os.getcwd(), "rev-parse", "--show-toplevel", env=dict(os.environ, LC_ALL="C"))
+            if rc or not top:
+                why = branch_tip_mod.top_refusal(os.getcwd(), rc, err)
+                raise Stop(3, "작업 트리를 확인하지 못했다 — %s" % why if why else "git 레포 안이 아니다")
         return run(Path(top), a)
     except Stop as stop:
         print("[spec-distill] 스위트 대조 — %s" % stop)

@@ -3541,27 +3541,55 @@ class Team(test_leader_seat.TeamRepo):
         why = "끝이 계속 바뀐다"
         raise CB.BranchError(3, branch_tip.Reason(why + " — 잠시 뒤 다시 돈다", why))
 
+    @contextmanager
+    def blind_after(self, error):
+        """상태 브랜치에서 빼다가 `error` 로 실패하고, 그 뒤로 쌓인 기록을 다시 읽지 못한다. 못 읽는 까닭에도 다시 돌리라는 말이 붙어 있다."""
+        why = "두 끝이 갈라졌다"
+        unread = mock.patch.object(CB, "seen_tip", return_value=(None, branch_tip.Reason(why + " — 맞춘 뒤 다시 돈다", why)))
+
+        def fail(*_args, **_kw):
+            unread.start()
+            raise error
+        try:
+            with mock.patch.object(LS, "pending_drop", side_effect=fail):
+                yield
+        finally:
+            mock.patch.stopall()
+
     def test_failed_removal_that_cannot_be_read_again(self):
-        """상태 브랜치에서 빼다가 실패했고 쌓인 기록도 다시 읽지 못했다 — 까닭은 내고, 다시 부르라고는 하지 않는다."""
+        """상태 브랜치에서 빼다가 실패했고 쌓인 기록도 다시 읽지 못했다 — 두 까닭은 내고, 다시 부르라고는 하지 않는다."""
         item = said("말")
         self.both_places(item)
         self.put(self.said_file("A1", item))
         self.assertRegex("같은 명령을 다시 부른다", RERUN)   # 양성 대조
-        unread = mock.patch.object(CB, "seen_tip", return_value=(None, "잴 수 없다"))
+        for error, why in ((CB.BranchError(3, branch_tip.Reason("끝이 계속 바뀐다 — 잠시 뒤 다시 돈다", "끝이 계속 바뀐다")), "끝이 계속 바뀐다"),
+                           (OSError(28, "No space left on device"), "No space left on device")):
+            for cmd, epic, args in self.both_removals(item):
+                with self.subTest(cmd, error=type(error).__name__):
+                    with self.blind_after(error):
+                        out = self.call(cmd, epic, 3, "--session", self.HOLDER, *args)
+                    self.assertIn(why, out)
+                    self.assertIn("두 끝이 갈라졌다", out)
+                    self.assertRegex(out, r"(?m)^- %s " % M.item_key(item))   # 빠졌는지 모르는 말의 이름을 낸다
+                    self.assertNotRegex(out, RERUN)
+                    self.assertIn(self.line(item), self.on_branch())
 
-        def fail(*_args, **_kw):
-            unread.start()
-            self.addCleanup(mock.patch.stopall)
+    def test_move_whose_new_line_was_kept_by_a_failed_write(self):
+        """새 줄은 쓰다가 난 오류 뒤에도 남았고, 옛 줄이 빠졌는지는 모른다 — 새 줄에 붙은 까닭에서도 다시 돌리라는 말을 뗀다."""
+        item = said("말")
+        self.add("A1", 0, item.text)
+        self.put(self.said_file("A1", item))
+        add = LS.pending_add
+
+        def added(*args, **kw):
+            add(*args, **kw)
             self.moving()
-        for cmd, epic, args in self.both_removals(item):
-            with self.subTest(cmd):
-                with mock.patch.object(LS, "pending_drop", side_effect=fail):
-                    out = self.call(cmd, epic, 3, "--session", self.HOLDER, *args)
-                unread.stop()
-                self.assertIn("끝이 계속 바뀐다", out)
-                self.assertRegex(out, r"(?m)^- %s " % M.item_key(item))   # 빠졌는지 모르는 말의 이름을 낸다
-                self.assertNotRegex(out, RERUN)
-                self.assertIn(self.line(item), self.on_branch())
+        _cmd, epic, args = self.both_removals(item)[1]
+        with mock.patch.object(LS, "pending_add", side_effect=added), self.blind_after(OSError(28, "No space left on device")):
+            out = self.call("move", epic, 3, "--session", self.HOLDER, *args)
+        self.assertIn(self.line(item, "A2"), self.on_branch())
+        self.assertIn("끝이 계속 바뀐다", out)
+        self.assertNotRegex(out, RERUN)
 
     def test_failed_removal_that_changed_nothing(self):
         """짝 — 남은 것을 읽었으면 까닭에 붙어 온 안내를 그대로 낸다."""

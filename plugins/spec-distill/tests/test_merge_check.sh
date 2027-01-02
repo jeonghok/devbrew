@@ -1192,6 +1192,15 @@ assert_eq "$rc" "3" "기준 사본만 명령을 실행하지 못함(rc 127) → 
 assert_contains "$out" "테스트 명령을 실행하지 못했다(rc 127)" "기준 사본만 명령을 실행하지 못함: 사유"
 assert_eq "$(headline "$out" feature/nb "을 돌렸고 기본 브랜치 사본은 합친 사본의 실패 목록\(SUITE_ONLY_FAILED_FILE\)을 건네 돌렸다")" "1" "기준 사본에서 멈춰도 머리 줄은 목록을 건네 돌렸다고 말한다"
 
+# 17b — git 이 거부한 레포를 레포 밖이라고 하지 않는다 — git 이 낸 첫 줄을 댄다. 둘 다 검사 불가(3)
+mkrepo owner
+out="$(export GIT_TEST_ASSUME_DIFFERENT_OWNER=1; mc --branch feature/x)"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | wc -l | tr -d ' ')" "3 1" "소유자가 다른 레포 → rc 3 · 한 줄"
+assert_contains "$out" "fatal: detected dubious ownership" "소유자가 다른 레포: git 의 첫 줄을 댄다"
+mkdir -p "$T/plain"
+out="$(W="$T/plain"; mc --branch feature/x)"; rc=$?
+assert_eq "$rc $out" "3 [spec-distill] 스위트 대조 — git 레포 안이 아니다" "레포 밖 → rc 3 · 레포 밖이라고 한다"
+
 # 18 — 대조가 테스트에 주는 임시 폴더는 git 작업 트리 밖이다(호출한 쪽 TMPDIR 이 git 안이어도) · 링크를 푼 경로다.
 #   대조가 주는 임시 폴더는 사본마다 따로이고 · 대조가 끝나면 지워지고 · 경로 자리표시는 <tmp> 다.
 #   자리표시는 7b · 10c 가 잰다. 테스트 명령은 받은 TMPDIR · 그 풀린 경로를 MC_LOG 에 남기고, TMPDIR 이 git 안이면 실패 이름을 낸다.
