@@ -120,7 +120,7 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 
 - `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` — codex 만 부르지 않는다(`codex_review.py start` 가 읽는다). 등급 모듈로 모델을 고르는(센 바닥) 비평자만으로 비평한다.
 - `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` — codex 의 웹 검색과 이 플러그인 agent 의 웹 사용을 끈다. codex 쪽은 `codex_review.py` 가 읽고, agent 는 스스로 본다.
-- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` — codex 의 첫 글이 바뀐다. 테스트와 재현 코드를 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행은 막지 못한다.
+- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` — codex 의 첫 글이 바뀐다. 테스트와 재현 코드를 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행은 막지 못한다. 이 플러그인 agent 는 돌리기 전에 이 변수를 스스로 본다 — 이것도 글로만 지켜진다.
 
 ## 진입 게이트 (파일 손대기 전)
 

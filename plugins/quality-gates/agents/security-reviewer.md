@@ -122,7 +122,8 @@ An empty list is the correct output when the diff has no security surface. Do no
 - No defense-in-depth recommendations on already-protected paths.
 - No generic hardening advice without a specific exploitable finding.
 - No padding or forced findings — empty list is the right answer when surface is absent.
-- No code changes.
+- Do not edit any file — not the review target, not the files you were given, not with edit tools, not through the shell.
 - Do not send repository content or secret values outside — not through search queries, URLs, shell commands, or MCP tools.
-- Before using the web, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, do not use the web — not through web tools, shell commands, or MCP tools.
+- Before running the reviewed repository's tests, builds, or scripts, or any repro code, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`: if it is exactly `1`, or you cannot read it, do not run them.
+- Before using the web, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, or you cannot read it, do not use the web — not through web tools, shell commands, or MCP tools.
 - No prose narration outside the YAML list. The synthesizer parses your output directly.
